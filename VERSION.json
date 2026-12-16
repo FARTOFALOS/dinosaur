@@ -7,7 +7,7 @@
   "core_bytes": 24830,
   "core_git_blob": "78c6d0f3ebb4fb9c4bac8a1b4c3d36a44b23fe96",
   "connect_file": "CONNECT.md",
-  "connect_sha256": "84bff1d604e988442ac075e54ea420f7548c1d5a7eea6e7134795112944b3ab1",
-  "connect_git_blob": "14540a94f62f1d81e34eea5808590da798ac6481",
+  "connect_sha256": "be2d5f2a6c5132f693ffc330888a9a61bc242dd5de3ec7dd842ad2b999b2b122",
+  "connect_git_blob": "03bf40832d4befea8b7e26b982b07f27bf24b56c",
   "commit": "не хранится в этом файле: коммит берётся из GitHub (ветка main) в момент сверки, файлы скачиваются по этому коммиту"
 }
