@@ -17,6 +17,13 @@ for f in VERSION.json AGENTS.md CONNECT.md; do curl -fsS -o "$f" "https://raw.gi
 sha256sum AGENTS.md CONNECT.md; grep -E '"(core|connect)_sha256"' VERSION.json
 ```
 
+Без API GitHub (облачная среда, ответ 403), только git:
+
+```bash
+git clone -q --depth 1 https://github.com/FARTOFALOS/dinosaur d && cd d && git rev-parse HEAD
+sha256sum AGENTS.md CONNECT.md; git hash-object AGENTS.md CONNECT.md; grep -E '"(core|connect)_(sha256|git_blob)"' VERSION.json
+```
+
 Без вычисления хэша (чат с доступом к GitHub API): `GET /repos/FARTOFALOS/dinosaur/contents/AGENTS.md?ref=<SHA>` → поля `sha` и `size` сравнить с `core_git_blob` и `core_bytes` из `VERSION.json` того же коммита.
 
 ## Автоматические тесты

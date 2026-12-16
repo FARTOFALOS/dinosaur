@@ -26,6 +26,7 @@
 
 1. Узнай коммит `main`: `GET https://api.github.com/repos/FARTOFALOS/dinosaur/commits/main` (заголовок `Accept: application/vnd.github.sha` вернёт только 40-значный SHA).
 2. Скачай по **этому SHA** `VERSION.json`, `AGENTS.md` и `CONNECT.md`: `https://raw.githubusercontent.com/FARTOFALOS/dinosaur/<SHA>/<файл>`.
+   - Если `api.github.com` или `raw.githubusercontent.com` недоступны (в облачных средах API часто отвечает 403), сверяйся через git: `git clone --depth 1 https://github.com/FARTOFALOS/dinosaur` → коммит `git rev-parse HEAD`, файлы — из клона; без хэша SHA256 — `git hash-object AGENTS.md` сравнить с `core_git_blob`. Назови этот способ, когда отчитываешься.
 3. Сверь SHA256 байтов `AGENTS.md` с `core_sha256`, а `CONNECT.md` — с `connect_sha256` из `VERSION.json`.
    - Если вычислить SHA256 в твоей среде нельзя, допустима сверка через GitHub: `GET /repos/FARTOFALOS/dinosaur/contents/AGENTS.md?ref=<SHA>` возвращает `sha` (git-blob) и `size`; они должны совпасть с `core_git_blob` и `core_bytes`. Назови этот способ, когда отчитываешься.
 4. Прочитай текст **целиком**: последний раздел ядра — «6. Что остаётся после разговора». Если среда обрезала текст, сверка не состоялась.
