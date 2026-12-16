@@ -1,0 +1,359 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Dinosaur 2.0 · 3D-карта и аудит</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{--ink:#152e34;--muted:#485f68;--teal:#006754;--line:#ccdad8;--paper:#fff;--pale:#edf5f3;--sea:#b9f3d9;--navy:#102e35}
+body{margin:0;background:#f3f6f5;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+main,header>div,nav,footer{max-width:1040px;margin:auto;padding:0 28px}
+header{background:var(--navy);color:white;border-top:5px solid #44c791}
+header>div{padding-block:30px 35px}
+.eyebrow,.tag,i,.branch,.kicker,.arrow,.refs a{font:600 12px/1.4 ui-monospace,"DejaVu Sans Mono",monospace;letter-spacing:.04em}
+.eyebrow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;text-transform:uppercase;color:var(--sea)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,5.3vw,57px);line-height:1.09;letter-spacing:-.045em;max-width:865px;margin:32px 0 17px}
+header p{color:#d4e9e8;max-width:830px;font-size:clamp(17px,2vw,20px);line-height:1.48}
+header em{font-style:normal;color:var(--sea)}
+header a{color:var(--sea)}
+nav{display:flex;gap:0 18px;flex-wrap:wrap;padding-block:12px}
+nav a{padding:5px 0;font-weight:600;font-size:14px}
+a{color:var(--teal);text-underline-offset:3px;text-decoration-thickness:1px}
+a:focus-visible{outline:3px solid #e59535;outline-offset:4px}
+section{border:1px solid var(--line);border-radius:18px;padding:27px;background:var(--paper);margin:0 0 20px;scroll-margin-top:15px}
+h2{font-size:clamp(23px,3.4vw,32px);letter-spacing:-.035em;line-height:1.14;margin-bottom:18px;display:flex;gap:12px;align-items:baseline}
+i{font-style:normal;color:var(--teal);flex:none}
+h3{font-size:19px;line-height:1.3;letter-spacing:-.012em}
+p+p,h3+p{margin-top:8px}
+p.lead{color:var(--muted);margin:-5px 0 20px}
+code,.hash{font: .91em/1.5 ui-monospace,"DejaVu Sans Mono",monospace;color:#284551;overflow-wrap:anywhere}
+.hash{display:block;margin-top:6px;word-break:break-all}
+.grid,.flow,.twocol,.stats{display:grid;gap:12px}
+.grid{grid-template-columns:repeat(3,1fr)}
+.twocol,.stats{grid-template-columns:repeat(2,1fr)}
+.flow{grid-template-columns:1fr 24px 1fr 24px 1fr;align-items:stretch;gap:5px}
+.stats{grid-template-columns:repeat(4,1fr);margin-bottom:20px}
+.stats>div,.note,.source,.box,.box-green{padding:17px;border-radius:12px;background:var(--pale)}
+.stats b{display:block;font-size:24px;letter-spacing:-.03em;color:var(--teal)}
+.stats span{font-size:14px;color:var(--muted)}
+.note{background:#fef3d9;border-left:4px solid #cb7d20;margin-top:16px}
+.source{text-align:center;background:var(--navy);color:#fff;padding:17px 22px}
+.source span{color:var(--sea)}
+.source p{font-size:15px}
+.box,.box-green{font-size:15px;border:1px solid #cddedb}
+.box-green{background:#e0f6eb;border-color:#a8ddc3}
+.box h3,.box-green h3{font-size:17px}
+.kicker{display:block;color:var(--teal);margin-bottom:6px;text-transform:uppercase}
+.arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--teal);font-size:21px}
+.down{text-align:center;padding:7px 0;color:var(--teal);line-height:1.25;font-size:14px;font-weight:650}
+.down svg{height:25px;display:block;margin:0 auto}
+.branch{color:var(--teal);text-transform:uppercase;text-align:center;margin-bottom:10px}
+.refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.refs a{background:#eef5f4;border-radius:5px;padding:5px 7px;letter-spacing:0;text-decoration:none;max-width:100%}
+.refs a:hover,.refs a:focus{text-decoration:underline}
+.risk,.environment{display:grid;grid-template-columns:42px minmax(0,1fr);gap:13px;border-top:1px solid var(--line);padding:19px 0}
+.risk:last-child,.environment:last-child{padding-bottom:0}
+.environment{grid-template-columns:25% minmax(0,1fr);gap:16px}
+.environment strong{font-size:13px;color:var(--teal);display:block;margin-top:6px}
+.tag{align-self:start;border-radius:6px;text-align:center;padding:5px 7px}
+.red{background:#ffebe4;color:#a33122}.amb{background:#fff3cf;color:#815000}
+ul,ol{padding-left:21px;margin:12px 0}li+li{margin-top:7px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line)}
+th{background:var(--pale)}
+td.y{color:var(--teal);font-weight:650}td.n{color:#a33122}
+details{margin-top:14px;border-radius:9px;border:1px solid var(--line);padding:13px 16px}
+summary{cursor:pointer;font-weight:700;color:var(--teal)}
+details[open] summary{margin-bottom:14px}
+.list{margin-top:13px}.list div{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list span{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+footer{padding-block:3px 30px;color:var(--muted);font-size:14px}
+@media(max-width:720px){
+ main,header>div,nav,footer{padding-inline:14px}header>div{padding-block:22px 27px}
+ nav{gap:0 15px}section{border-radius:13px;padding:18px 15px}
+ .stats{grid-template-columns:1fr 1fr;gap:8px}.stats>div{padding:12px}.stats b{font-size:22px}
+ h1{margin-top:22px}.grid,.twocol,.flow,.environment{grid-template-columns:1fr}
+ .environment{gap:7px}.environment strong{margin-top:1px}
+ .risk{display:block}.tag{display:inline-block;margin-bottom:8px}
+ .arrow{transform:rotate(90deg);height:25px;width:25px;justify-self:center}
+ th,td{padding:8px 4px;font-size:14px}
+ details{padding:12px}.box,.box-green,.source,.note{padding:14px}.hash{font-size:12px}
+}
+@media print{
+ body{background:white;font-size:10pt}header,section,.source{background:white;color:#143337;border:0}
+ header em,header p,header a,.source span,.eyebrow{color:#173c3e}nav{display:none}
+ header>div,main,section{padding:0}section{margin:20px 0}
+ h1{font-size:24pt}h2{font-size:18pt}h2,h3{break-after:avoid}.risk,.environment,.box,table,.stats,.flow{break-inside:avoid}
+}
+.system{margin-bottom:22px;background:#08142c;color:#ecf4ff;border:1px solid #244361;overflow:hidden}
+.system h2{color:#f4f8ff;margin-bottom:10px}.system h2 i,.sys-header small{color:#85d6f7}
+.system .lead{color:#b6cbe3;margin-top:0}.sys-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.sys-header small{font:600 12px/1.4 ui-monospace,monospace;white-space:nowrap}
+.universe{position:relative;background:#060e26;border:1px solid #365171;border-radius:12px;isolation:isolate}
+.universe canvas{width:100%;height:clamp(380px,52vw,540px);display:block;touch-action:none;cursor:grab;border-radius:inherit}
+.universe canvas:active{cursor:grabbing}
+.system :is(button,canvas):focus-visible{outline:2px solid #b0eaff;outline-offset:3px}
+.system button{font:inherit;color:#e6f1ff;cursor:pointer;background:#142943;border:1px solid #425e79;border-radius:7px;padding:7px 11px;min-height:38px}
+.system button:hover,.system button[aria-pressed="true"]{background:#274c6c;border-color:#a6d5eb;color:#fff}
+.system .actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.system .actions b{font-size:12px;color:#a1bdda;font-weight:500}
+.system .key{font-size:12px;color:#bcd1e8;margin:6px 0 12px}
+.system .legend3d{display:flex;gap:6px 18px;flex-wrap:wrap;margin:10px 0;color:#c4d7ee;font-size:13px}
+.legend3d span{display:inline-flex;align-items:center;gap:7px}.legend3d span::before{content:"";width:8px;height:8px;border-radius:20px;background:var(--c)}
+.system .planet-panel{border:1px solid #365171;border-radius:12px;padding:14px 16px;background:#122640;margin-top:10px}
+.planet-panel p,.planet-panel ul{font-size:14px;color:#d2e2f3}
+.planet-panel a,.system summary{color:#9ce2ff}
+.planet-panel .context-label{font:650 11px/1.35 ui-monospace,monospace;letter-spacing:.08em;color:#85d6f7}
+.system details{border-color:#365171}
+.system .planet-buttons{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.system .planet-buttons button{font-size:14px;padding:6px 10px}
+.system .planet-panel #planet-links{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:7px}
+.system .planet-panel ul{margin:7px 0 0}
+.system noscript p{background:#142943;padding:12px;border-radius:8px}
+@media(max-width:520px){.sys-header small{display:none}.universe canvas{height:410px}.system .key{font-size:12px}.system button{min-height:43px}}
+@media print{.universe,.system .actions,.system .planet-panel,.system .planet-buttons,.system .key{display:none}.system{color:#152e34;background:white}.system h2,.system .lead{color:#152e34}.system .legend3d{color:#152e34}}
+.system [hidden]{display:none!important}
+</style></head><body><header id="top"><div><div class="eyebrow"><span>Dinosaur / Интерактивная карта</span><span>Аудит · 16.12.2026</span></div><h1>Вселенная Dinosaur.<br><em>От ядра до нового агента.</em></h1><p>Ядро 2.0 сверено. Что переносится между средами, где остаётся история проекта и в каких местах цепочка может разорваться.</p></div></header>
+<nav aria-label="Разделы"><a href="#explore">3D-карта</a><a href="#map">Текстовая схема</a><a href="#handoff">Передача</a><a href="#env">Среды</a><a href="#risks">Риски</a><a href="#checks">Проверки</a><a href="#plan">План</a><a href="#source">Источники</a></nav><main>
+<section class="system" id="explore"><div class="sys-header"><h2><i>3D</i>Карта Dinosaur</h2><small>ТОПОГРАФИЯ СВЯЗЕЙ</small></div>
+<p class="lead">Стрелки показывают направление чтения, обновления или передачи. Выбери планету, чтобы увидеть её роль и связи. Это схема системы, а не панель её состояния.</p>
+<div class="universe"><canvas hidden id="sky" width="960" height="540" tabindex="0" aria-label="Интерактивная объёмная карта Dinosaur" aria-describedby="sky-help">Текстовая схема расположена ниже, в разделе «Как распространяются правила».</canvas></div>
+<div id="sky-controls" hidden><div class="actions" aria-label="Управление картой"><button id="sky-back" type="button" aria-label="Отдалить">−</button><button id="sky-near" type="button" aria-label="Приблизить">+</button><button id="sky-left" type="button" aria-label="Повернуть влево">↶</button><button id="sky-right" type="button" aria-label="Повернуть вправо">↷</button><button id="sky-reset" type="button">Общий вид</button><b id="zoom-label" aria-live="polite">100%</b></div>
+<p class="key" id="sky-help">Тяни для вращения, используй колёсико или два пальца для зума. Клавиатура: стрелки, +/−, Home. Нажми на планету или выбери узел из списка ниже.</p></div>
+<div class="legend3d" aria-label="Цвета узлов"><span style="--c:#fbd977">Источник</span><span style="--c:#73d9fe">Сверка</span><span style="--c:#bb98ff">Доставка</span><span style="--c:#7cf6ce">Проектная работа</span></div>
+<div class="planet-panel" id="planet-panel" aria-live="polite" aria-atomic="true"><p id="planet-group" class="context-label">КАРТА СИСТЕМЫ</p><h3 id="planet-name">Общий вид</h3><p id="planet-body">Синие узлы проверяют файлы, фиолетовые доставляют правила, зелёные продолжают работу проекта.</p><ul id="planet-edges"></ul><div id="planet-links"></div></div>
+<div class="planet-buttons" id="planet-buttons" aria-label="Выбор узла карты"></div>
+<noscript><p>JavaScript выключен. Все маршруты и источники доступны в <a href="#map">текстовой схеме</a> ниже.</p></noscript>
+</section>
+<div class="stats"><div><b>18 / 18</b><span>файлов сверено с Git</span></div><div><b>2 / 2</b><span>SHA-256 совпали</span></div><div><b>main = dev</b><span><a href="https://github.com/FARTOFALOS/dinosaur/commit/3b1e002522c08fe4a98c57b80f0f5da0aa317409">3b1e0025</a> · версия 2.0</span></div><div><b>0</b><span>открытых PR на срезе</span></div></div>
+<section id="map"><h2><i>01</i>Как распространяются правила</h2><p class="lead">У Dinosaur две разные задачи. Он раздаёт общие правила. История конкретной работы остаётся в том проекте, где её сделали.</p>
+<div class="source"><span>Человек принимает редакцию</span><h3>dev → запрос на слияние → main</h3><p>Такой порядок записан в правилах. Право на публикацию и слияние проверяется отдельно.</p></div>
+<div class="down"><svg aria-hidden="true" viewBox="0 0 24 26"><path d="M12 1V23M5 16l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2"/></svg>Взять один SHA ветки main и по нему открыть три файла</div>
+<div class="grid">
+<div class="box"><span class="kicker">Договорённости</span><h3>AGENTS.md</h3><p>Полный текст: цель, границы полномочий, доказательства и порядок работы.</p></div>
+<div class="box"><span class="kicker">Сверка</span><h3>VERSION.json</h3><p>Версия, SHA-256, идентификаторы Git двух файлов и размер ядра. SHA коммита берётся отдельно.</p></div>
+<div class="box"><span class="kicker">Подключение</span><h3>CONNECT.md</h3><p>Как прочитать ядро, проверить актуальность и сказать об отсутствии доступа.</p></div>
+</div>
+<div class="down"><svg aria-hidden="true" viewBox="0 0 24 26"><path d="M12 1V23M5 16l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2"/></svg>Проверить байты, затем прочитать текст целиком</div>
+<div class="twocol">
+<div class="box"><span class="kicker">Windows · код</span><h3>Claude Code и Codex</h3><p><b>verify.ps1</b> проверяет отдельно. <b>sync.ps1</b> сам проверяет и пишет в <code>store/&lt;SHA&gt;</code> и <code>meta.json</code>. Оттуда заголовок + ядро попадают в <code>CLAUDE.md</code> и <code>AGENTS.md</code>. Вход в Windows → Sync. Старт сессии → Hook → сообщение агенту.</p></div>
+<div class="box"><span class="kicker">Чаты и облако · инструкции</span><h3>Dot, Duet, ChatGPT, Claude, Codex Cloud</h3><p>Указатель в профиле, проекте или канале → запрос при старте → проверка через GitHub или git. Вложенный файл или снимок контейнера не обновляется от одного изменения main. Единого фонового распространителя здесь нет.</p></div>
+</div>
+<div class="down"><svg aria-hidden="true" viewBox="0 0 24 26"><path d="M12 1V23M5 16l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2"/></svg>Что вправе сообщить конкретная сессия</div>
+<div class="grid">
+<div class="box-green"><span class="kicker">Статус A</span><h3>Сверено сейчас</h3><p>Сессия получила полный текст и сверила текущий main. Дальше нужна отдельная проверка проекта.</p></div>
+<div class="box"><span class="kicker">Статус Б</span><h3>Проверенная копия</h3><p>Полный текст ранее сверен. Назвать дату, если известна. Нельзя заявлять, что это последняя редакция.</p></div>
+<div class="box"><span class="kicker">Статус В</span><h3>Полного текста нет</h3><p>Не ставить отметку. Можно разговаривать, но нельзя менять проект до загрузки правил и проверки его состояния.</p></div>
+</div>
+<p class="note"><b>Как читать схему.</b> Файл на диске, вывод хука и текст, реально полученный агентом, могут отличаться. Например, агент прочитал старый файл, а хук обновил его через секунду. Тогда нужен повторный просмотр, не просто отметка.</p>
+<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L17-L45">CONNECT.md : 17–45</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L286-L331">sync.ps1 : 286–331</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L339-L366">sync.ps1 : 339–366</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/README.md#L18-L29">README.md : 18–29</a></small></section><section id="handoff"><h2><i>02</i>Как один агент продолжает работу другого</h2>
+<div class="flow">
+<div class="box"><span class="kicker">A · вход</span><h3>Получить поручение</h3><p>Коммит ядра + путь AGENTS.md + цель + границы. Проверить правила именно проекта, актуальную dev, незавершённые изменения, PR и рабочую версию.</p></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="box"><span class="kicker">Проект · запись</span><h3>Оставить решение</h3><p>Записать причину, ответственного за решение, результат проверки и открытые вопросы. При полномочиях: отдельный коммит → dev или PR в dev.</p></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="box-green"><span class="kicker">Б · продолжение</span><h3>Проверить результат</h3><p>Найти запись и коммит в проекте, сверить реальную поставку. Различить: на компьютере → PR → dev → main → доступно владельцу.</p></div>
+</div>
+<p class="note"><b>Если решение осталось в чате, агент Б его не получит из Dinosaur.</b> Здесь нет сборщика истории разговоров, автоматической записи в журнал каждого проекта или проверки, что следующий агент нашёл запись. Это обязанность участника передачи. Содержимое закрытых проектов в публичное ядро не переносят.</p>
+<details><summary>Что передавать вместо полного чата</summary>
+<p>Пример: <b>ядро 2.0 · 3b1e0025 · AGENTS.md</b>. Цель: проверить откат. Границы: только изолированный тестовый источник. Результат: проверенные сценарии и SHA правки; дальше — проверить чистую сессию.</p>
+<p>Для программной правки дополнительно нужны адрес проекта, исходный и итоговый SHA, ссылка на журнал, проверенные тесты и версия у владельца. Если <code>main</code> успела измениться между агентами, сохранить обе ссылки и явно назвать разницу.</p></details>
+<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md#L89-L115">AGENTS.md : 89–115</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md#L117-L121">AGENTS.md : 117–121</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L51-L69">CONNECT.md : 51–69</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERIFY.md#L37-L49">VERIFY.md : 37–49</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L214-L220">sync.ps1 : 214–220</a></small></section><section id="env"><h2><i>03</i>Что настроено в каждой среде</h2><p class="lead">Состояние среды, запись о прошлой установке и предлагаемая настройка имеют разный вес. Аудит ограничен исходниками публичного репозитория и сведениями из его истории.</p><article class="environment"><div><h3>Dot</h3><strong>Рекомендация</strong></div><div>Руководство предлагает постоянный указатель на ядро. Его наличие не доказывает, что новая беседа загрузила полный текст и сверила main. Приёмка требует чистой сессии.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/dot.md#L8-L14">dot.md : 8–14</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L59-L65">CONNECT.md : 59–65</a></small></div></article><article class="environment"><div><h3>Claude Code</h3><strong>Код есть · установка упомянута</strong></div><div><code>settings.json → SessionStart</code>. При смене файла хук просит перечитать его; учитывает недавнюю запись за две минуты. В истории есть упоминание реальной установки, но нет проверки версии установленного скрипта на сегодня.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/claude-code.md#L9-L28">claude-code.md : 9–28</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L355-L365">sync.ps1 : 355–365</a> <a href="https://github.com/FARTOFALOS/dinosaur/commit/d99823f5648aeee9ac4fcf504850c3595919d660">Установка · d99823f5</a></small></div></article><article class="environment"><div><h3>Codex на ПК</h3><strong>Код есть · запуск не проверен</strong></div><div><code>hooks.json</code> создаётся, если его не было. Чужой файл остаётся, даже если нужный хук не добавлен. Нужны проверка доверия в <code>/hooks</code> и две отдельные чистые сессии: CLI и приложение. При override, ручной правке или размере свыше 32 КиБ хук не подтверждает загрузку.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/codex.md#L5-L15">codex.md : 5–15</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L345-L354">sync.ps1 : 345–354</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L375-L397">sync.ps1 : 375–397</a></small></div></article><article class="environment"><div><h3>Codex Cloud</h3><strong>Рекомендация</strong></div><div>Снимок при настройке контейнера и текущее состояние main различаются. Нужна сверка внутри задачи, а при отсутствии сети нужно назвать дату проверенного снимка. Состояние dev проекта проверяется отдельно.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/codex-cloud.md#L5-L20">codex-cloud.md : 5–20</a></small></div></article><article class="environment"><div><h3>ChatGPT</h3><strong>Рекомендация</strong></div><div>Профиль и каждый проект проверяются отдельно. Файл проекта служит копией, не доказательством текущего main. В этой проверке инструкции обычных чатов не исследовались.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/chatgpt.md#L5-L19">chatgpt.md : 5–19</a></small></div></article><article class="environment"><div><h3>Claude в чате</h3><strong>Рекомендация</strong></div><div>В руководстве предложены профиль, три файла GitHub в проекте и ручной Sync now. Установка для Claude Code не устанавливает это в claude.ai.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/claude-chat.md#L5-L20">claude-chat.md : 5–20</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/claude.md#L3-L9">claude.md : 3–9</a></small></div></article><article class="environment"><div><h3>Duet</h3><strong>Один канал по записи авторов</strong></div><div>В одном канале 16 декабря сработали правило + прикреплённый репозиторий и сверка через git после ответа 403. В новом канале правило не появилось. Это наблюдение из документа, не повторный тест.<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/duet.md#L3-L15">duet.md : 3–15</a></small></div></article><article class="environment"><div><h3>Любая другая среда</h3><strong>Ручной вход</strong></div><div>Ссылка или команда на телефоне запускает чтение. Просто вставленный текст без предыдущей сверки не даёт статуса «проверенная копия».<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/universal.md#L3-L23">universal.md : 3–23</a></small></div></article></section>
+<section id="risks"><h2><i>04</i>Где нарушается ожидаемое поведение</h2><p class="lead">P1 стоит закрыть до следующей переустановки или массовой доставки. P2 важны для достоверного отчёта о сверке. Это выводы из исходников, а не зарегистрированные поломки на компьютере.</p><article class="risk"><div class="tag red">P1</div><div><h3>Второй откат может вернуть слишком старый файл</h3><p>Установили поверх файла А, удалили, затем создали Б и снова установили. Скрипт создаёт новый архив, но ссылка <code>original_backup</code> остаётся от первой установки. Откат может вернуть А вместо Б. Если исходный манифест отсутствует или пуст, код может убрать неизменённый управляемый файл, не восстановив исходный. Сломанный JSON ведёт к ошибке, а не к тому же сценарию.</p><p><b>Что исправить.</b> Отдельный исходный архив на каждый цикл. До изменений проверить манифест, пути и хэши всех исходников. Удалять файл только при явном <code>existed=false</code>. При сомнении ничего не заменять.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L88-L93">sync.ps1 : 88–93</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L424-L443">sync.ps1 : 424–443</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L466-L476">sync.ps1 : 466–476</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L497-L522">sync.ps1 : 497–522</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/tests/run.ps1#L173-L188">run.ps1 : 173–188</a></small></div></article><article class="risk"><div class="tag red">P1</div><div><h3>Можно задеть чужой хук и автозапуск</h3><p>В общей группе Claude две команды: Dinosaur и пользовательская. По вхождению маркера фильтруется вся группа, поэтому вторая команда тоже может исчезнуть. Значение Windows <code>DinosaurSync</code> записывается в архив, но при удалении код убирает текущее значение по имени, не проверяя владельца и не возвращая прежнее.</p><p><b>Что исправить.</b> Изменять только точную запись с подтверждённым происхождением. Сохранять соседей и изменённые настройки, прежний автозапуск возвращать только при совпадении с установленным.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L399-L421">sync.ps1 : 399–421</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L439-L443">sync.ps1 : 439–443</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L484-L489">sync.ps1 : 484–489</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L516-L520">sync.ps1 : 516–520</a></small></div></article><article class="risk"><div class="tag red">P1</div><div><h3>Половина установки может попасть на диск без записи об этом</h3><p>Запись отдельного файла атомарна, а вся операция нет. Если Claude уже обновлён, но при записи Codex возникла ошибка, сохранение метаданных в конце не выполнится. Повторная установка может принять уже изменённую версию за исходную. Ограничение одновременных запусков эту ситуацию не устраняет.</p><p><b>Что исправить.</b> Сначала записывать журнал начатой операции и проверять все цели. Затем применять изменения и фиксировать результат каждой записи. Проверить повторный запуск после отказа на каждом шаге.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L77-L84">sync.ps1 : 77–84</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L255-L280">sync.ps1 : 255–280</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L321-L331">sync.ps1 : 321–331</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L466-L494">sync.ps1 : 466–494</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L527-L533">sync.ps1 : 527–533</a></small></div></article><article class="risk"><div class="tag red">P1</div><div><h3>Загрузчик и проверяющий принимают разные редакции</h3><p><code>verify.ps1</code> требует оба хэша, размер и Git-идентификаторы. В <code>sync.ps1</code> отсутствие хэша CONNECT не блокирует установку. При прежнем SHA загрузчик проверяет локальный AGENTS по <code>meta.json</code>, но не проверяет сохранённые VERSION и CONNECT. Повреждение этих двух файлов не обязательно изменит статус.</p><p><b>Что исправить.</b> Один обязательный набор полей и единая проверка при скачивании и чтении кэша. Неполную редакцию отклонять, прежнюю проверенную копию сохранять. Исправить генератор тестовых редакций: сейчас он пересчитывает SHA и размер ядра, но не его git-blob.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/verify.ps1#L47-L57">verify.ps1 : 47–57</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L150-L158">sync.ps1 : 150–158</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L178-L184">sync.ps1 : 178–184</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L290-L302">sync.ps1 : 290–302</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/tests/run.ps1#L43-L61">run.ps1 : 43–61</a></small></div></article><article class="risk"><div class="tag red">P1</div><div><h3>Совпадение хэшей не доказывает принятие владельцем</h3><p>Если одновременно изменить ядро и его описание в VERSION, обе проверки могут пройти. На срезе GitHub у обеих веток <code>protected: false</code>, список rulesets пуст. У последнего коммита один родитель, статус подписи unsigned, связанный PR не найден. В сообщении указано разрешение владельца. Это не доказательство нарушения; сам AGENTS в этом коммите не менялся.</p><p><b>Что исправить.</b> Для main ввести обязательную проверку и подтверждение владельцем. Доверие к содержимому отделить от сверки байтов, например проверять подписанное одобрение конкретного хэша вне изменяемого комплекта. Не выдавать агентам права из текста.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md#L59-L73">AGENTS.md : 59–73</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L17-L23">CONNECT.md : 17–23</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L67-L69">CONNECT.md : 67–69</a> <a href="https://github.com/FARTOFALOS/dinosaur/commit/3b1e002522c08fe4a98c57b80f0f5da0aa317409">История коммита</a> <a href="https://api.github.com/repos/FARTOFALOS/dinosaur/branches">Ветки · текущее состояние</a></small></div></article><article class="risk"><div class="tag amb">P2</div><div><h3>«Сверено» не означает «загружено в эту сессию»</h3><p>Успешное получение источника может дать код 0 для Check даже при <code>local_edit</code>. Status проверяет ядро в хранилище, но выводит сохранённые статусы целей. После ручной правки они могут устареть. В отличие от Codex, Claude может сказать «сверено сейчас» даже без положительного статуса своей цели: например, когда есть кэш, а установка снята и Hook вызван отдельно.</p><p><b>Что исправить.</b> Отдельно показывать результат проверки источника, состояние каждого файла, запуск хука и чтение в сессии. Для Claude также требовать положительный статус нужной цели и совпадение версии.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L260-L279">sync.ps1 : 260–279</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L339-L365">sync.ps1 : 339–365</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L542-L546">sync.ps1 : 542–546</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L556-L570">sync.ps1 : 556–570</a></small></div></article><article class="risk"><div class="tag amb">P2</div><div><h3>Проверка не всегда только читает</h3><p><code>Check</code> вызывает тот же путь обновления, что и Sync. Во время сверки одной среды могут измениться оба управляемых файла. В примере bash для ручной проверки скачивание идёт прямо в текущую папку под именами AGENTS.md и других файлов. В папке проекта это может заменить локальные инструкции.</p><p><b>Что исправить.</b> Для диагностики отделить режим без записи. В документации использовать временный каталог, явный выбор main, остановку при ошибке скачивания и автоматическое сравнение, а не только вывод строк.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L322-L330">sync.ps1 : 322–330</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L556-L570">sync.ps1 : 556–570</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERIFY.md#L12-L27">VERIFY.md : 12–27</a></small></div></article><article class="risk"><div class="tag amb">P2</div><div><h3>Установленная программа может отстать от правил</h3><p>Во время установки копируется конкретный <code>sync.ps1</code>. Новая редакция инструкций приходит независимо от него. Автообновления кода нет, и это полезное ограничение. Но хэш установленного скрипта записывается один раз, а Status не показывает его сравнение с текущим скриптом репозитория.</p><p><b>Что исправить.</b> Отображать отдельно версию ядра, SHA источника и хэш работающего загрузчика. При различии предлагать проверяемое обновление по решению владельца, не заменять код автоматически.</p><small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L13-L19">sync.ps1 : 13–19</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L476-L494">sync.ps1 : 476–494</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L542-L546">sync.ps1 : 542–546</a></small></div></article></section>
+<section id="checks"><h2><i>05</i>Проверки и границы доказательств</h2>
+<h3>Что проверено непосредственно</h3>
+<p>По SHA из GitHub прочитаны все 18 файлов, включая оба документа полностью. В Python пересчитаны длины в байтах и git-blob каждого файла из полученного UTF-8. Все совпали с рекурсивным деревом. Для AGENTS и CONNECT также совпали SHA-256 и git-blob из VERSION; у AGENTS совпал размер 24 830 байт.</p>
+<details><summary>Шесть вариантов данных: где проверки расходятся</summary>
+<p>Независимая модель на Python повторяет условия проверки полей из <code>Test-Files</code> и <code>Test-Edition</code> для этих примеров. Это сравнение условий, не запуск PowerShell, не установка и не проверка поведения Windows.</p>
+<table><thead><tr><th>Данные</th><th>verify</th><th>sync</th></tr></thead><tbody><tr><td>Исходные файлы</td><td class="y">Принят</td><td class="y">Принят</td></tr><tr><td>К ядру добавлен байт, манифест прежний</td><td class="n">Отказ</td><td class="n">Отказ</td></tr><tr><td>Нет поля connect_sha256</td><td class="n">Отказ</td><td class="y">Принят</td></tr><tr><td>Размер ядра в манифесте меньше на байт</td><td class="n">Отказ</td><td class="y">Принят</td></tr><tr><td>Обновлены SHA и размер, но остался старый git-blob</td><td class="n">Отказ</td><td class="y">Принят</td></tr><tr><td>Конец после заголовка раздела 6 удалён, манифест пересчитан</td><td class="y">Принят</td><td class="y">Принят</td></tr></tbody></table>
+<p>Последний опыт: отрезаны 1 019 байт после заголовка раздела 6. Осталось 23 811 байт. Проверка на наличие заголовка не заметит такой потери при согласованном изменении манифеста. Без пересчёта хэша оба варианта отвергают правку.</p>
+<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/verify.ps1#L47-L57">verify.ps1 : 47–57</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L150-L158">sync.ps1 : 150–158</a></small></details>
+<div style="height:18px"></div>
+<h3>Что значат «39 из 39»</h3>
+<p>В тестовом скрипте действительно 39 вызовов <code>Check</code>. В сообщении о коммите автор указал результат 39/39. В этом аудите PowerShell не запускался. В дереве нет конфигурации GitHub Actions, на проверенном SHA сервис не вернул ни одного запуска. Внешние тесты этим не исключаются.</p>
+<ul><li><b>Проверки в коде:</b> смена версии, порча ядра, недоступная сеть, ручная правка, override, повторная установка, оба хука и обычный откат на подставном источнике.</li>
+<li><b>Пробелы:</b> вторая установка и удаление есть, но в конце проверяется только чужой hooks.json, а не восстановление исходного AGENTS. Не проверены обрыв после первой записи, пустой манифест, смешанная группа Claude, прежний автозапуск и повреждённый CONNECT в кэше.</li>
+<li><b>Вне этого набора:</b> реальная загрузка обоих клиентов, чтение ядра в новой сессии, смена устройства и продолжение по журналу. В VERIFY это описанные приёмочные сценарии, а не результаты.</li></ul>
+<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/tests/run.ps1#L73-L115">run.ps1 : 73–115</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/tests/run.ps1#L116-L171">run.ps1 : 116–171</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/tests/run.ps1#L173-L188">run.ps1 : 173–188</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERIFY.md#L37-L49">VERIFY.md : 37–49</a> <a href="https://github.com/FARTOFALOS/dinosaur/commit/3b1e002522c08fe4a98c57b80f0f5da0aa317409">Заявленные 39/39</a></small>
+<details><summary>Как ведут себя режимы и отказ сети</summary>
+<p><b>verify -Path</b> сверяет локальный комплект и ищет частные данные по ограниченному набору шаблонов. Не гарантирует отсутствия секретов. <b>verify -Online</b> проверяет три удалённых файла, не сравнивая с установленной версией.</p>
+<p><b>Sync и Check:</b> ошибка хэша → 3; нет копии → 2; обычная сетевая ошибка с копией → 1; другая необработанная ошибка → 4. При наличии проверенной копии цели могут быть восстановлены и без сети. <b>Hook</b> передаёт результат текстом, в том числе при сбое. Его нулевой код не подтверждает успешную загрузку.</p>
+<p><b>Install:</b> нужен хотя бы проверенный кэш, а не обязательно свежий ответ сети. Формируется резервная копия. При первой установке существующие инструкции заменяются, а не сливаются. <b>Uninstall:</b> сохраняет изменённые вручную цели, пытается вернуть исходные файлы. Это не выбор предыдущей редакции ядра: отдельной команды отката на SHA нет.</p>
+<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/verify.ps1#L62-L88">verify.ps1 : 62–88</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L255-L280">sync.ps1 : 255–280</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L315-L331">sync.ps1 : 315–331</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L466-L522">sync.ps1 : 466–522</a> <a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L534-L579">sync.ps1 : 534–579</a></small></details>
+</section><section id="plan"><h2><i>06</i>Что делать сначала</h2>
+<ol><li><b>Не переустанавливать на рабочем компьютере ради проверки.</b> На временных данных предусмотреть два цикла А → Б, отсутствие архива, чужие настройки, прерывание записи. Критерий: возвращается Б, соседние записи не изменились; при нехватке данных откат остановлен заранее.</li>
+<li><b>Свести две проверки к одной.</b> На одинаковом наборе обе должны одинаково отказывать при повреждении, включая кэш. Отдельно проверять принятие редакции владельцем и порядок слияния в main.</li>
+<li><b>Проверить доставку в чистой сессии каждой среды.</b> При старте сопоставить SHA с реальным main, назвать последнее правило и источник. Затем проверить смену редакции на тестовом источнике, режим без сети и конфликт. Ручной вызов не засчитывать за автоматический старт.</li>
+<li><b>Проверить реальную передачу.</b> В разрешённом тестовом проекте агент А оставляет небольшое решение и проверенный коммит в dev. Агент Б в новой сессии без подсказки находит решение, называет SHA, фактическую стадию поставки и следующий шаг. До этого общая преемственность не доказана.</li></ol>
+<h3>Приёмка Duet</h3><ol><li>Сравнить новый канал без настройки и канал с правилом и прикреплённым репозиторием. Зафиксировать, что переносится между новыми беседами, а что остаётся в канале.</li><li>Убедиться, что при отказе API клон действительно отражает <code>main</code>, а не старый снимок. Назвать SHA, версию, время, способ сверки и факт чтения конца раздела 6. На тестовом источнике повторить смену версии и отказ сети.</li><li>В разрешённом тестовом проекте агент А пишет решение и передаёт коммит в <code>dev</code>; агент Б без переписки находит и различает журнал, SHA, стадию поставки и следующий шаг.</li></ol><p class="note"><b>Вердикт.</b> Сохранять единую точку чтения правил разумно. Для надёжного продолжения работы между агентами нужны ещё две вещи: безопасная доставка с обратимым откатом и проверяемая запись результата в самом проекте.</p>
+</section><section id="source"><h2><i>07</i>Паспорт проверенной версии</h2>
+<p><b><a href="https://github.com/FARTOFALOS/dinosaur/tree/3b1e002522c08fe4a98c57b80f0f5da0aa317409">FARTOFALOS/dinosaur</a> · main = dev · 16.12.2026, 17:22 UTC.</b> В момент чтения веток зафиксирован один коммит:</p>
+<code class="hash">3b1e002522c08fe4a98c57b80f0f5da0aa317409</code>
+<p style="margin-top:12px">История: <a href="https://github.com/FARTOFALOS/dinosaur/pull/1">PR №1</a> и <a href="https://github.com/FARTOFALOS/dinosaur/pull/2">PR №2</a> из dev в main слиты. После №2 <a href="https://github.com/FARTOFALOS/dinosaur/compare/72f9270c113832935d82174fe97d7671217e26ee...3b1e002522c08fe4a98c57b80f0f5da0aa317409">изменились четыре файла</a>: CONNECT, VERIFY, VERSION и инструкция Duet. Текст AGENTS остался прежним. Поэтому версия «2.0» без SHA не отличает эти два состояния системы.</p>
+<details><summary>Контрольные суммы</summary>
+<p><b>AGENTS.md</b> · SHA-256</p><code class="hash">d60aea3c582f612eef9d360445be6b5e044cad69b0764d97c2cd794f92dddc8a</code><p>git-blob</p><code class="hash">78c6d0f3ebb4fb9c4bac8a1b4c3d36a44b23fe96</code><hr><p><b>CONNECT.md</b> · SHA-256</p><code class="hash">84bff1d604e988442ac075e54ea420f7548c1d5a7eea6e7134795112944b3ab1</code><p>git-blob</p><code class="hash">14540a94f62f1d81e34eea5808590da798ac6481</code>
+<small class="refs"><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERSION.json#L1-L12">VERSION.json : 1–12</a></small></details>
+<details><summary>Весь репозиторий · 18 файлов · 116 747 байт</summary>
+<p>Шесть файлов в корне, девять инструкций в connections и три скрипта. Размеры в байтах. Ссылки привязаны к проверенному коммиту.</p>
+<div class="list"><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/.gitattributes">.gitattributes</a><span>8</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md">AGENTS.md</a><span>24 830</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md">CONNECT.md</a><span>10 434</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/README.md">README.md</a><span>3 060</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERIFY.md">VERIFY.md</a><span>4 703</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERSION.json">VERSION.json</a><span>798</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/chatgpt.md">connections/chatgpt.md</a><span>1 647</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/claude-chat.md">connections/claude-chat.md</a><span>2 110</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/claude-code.md">connections/claude-code.md</a><span>2 656</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/claude.md">connections/claude.md</a><span>710</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/codex-cloud.md">connections/codex-cloud.md</a><span>2 100</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/codex.md">connections/codex.md</a><span>3 984</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/dot.md">connections/dot.md</a><span>1 247</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/duet.md">connections/duet.md</a><span>1 739</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/universal.md">connections/universal.md</a><span>3 069</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1">tools/sync.ps1</a><span>32 614</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/tests/run.ps1">tools/tests/run.ps1</a><span>15 194</span></div><div><a href="https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/verify.ps1">tools/verify.ps1</a><span>5 844</span></div></div></details>
+</section></main><footer>Отчёт открывается без сети. Для просмотра исходников в GitHub нужен интернет. Отчёт не изменяет репозиторий и не выполняет его скрипты. <a href="#top">Наверх ↑</a></footer><script>
+(() => {
+'use strict';
+const nodes = [{"id":"main","name":"main","group":"source","x":0,"y":154,"z":0,"r":18,"body":"Зафиксированная ветка принятой редакции. Привязываем получение трёх файлов к одному SHA. История обсуждений проектов сюда не копируется.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L17-L35"},{"id":"core","name":"AGENTS.md","group":"source","x":-135,"y":89,"z":8,"r":14,"body":"Общее ядро: принципы, полномочия, доказательства, порядок работы. Точный SHA важнее названия версии.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md#L89-L121"},{"id":"connect","name":"CONNECT.md","group":"source","x":-2,"y":82,"z":-35,"r":12,"body":"Механизм: main → SHA → проверка и полное чтение. Отметка зависит от результата конкретной сессии.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L25-L49"},{"id":"version","name":"VERSION.json","group":"source","x":149,"y":91,"z":19,"r":12,"body":"Хэши, Git blob ID и размер ядра. Совпадение хэшей доказывает целостность, а не решение владельца.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/VERSION.json#L1-L12"},{"id":"sync","name":"sync.ps1","group":"check","x":-117,"y":8,"z":47,"r":14,"body":"Самостоятельно проверяет полученный комплект, обновляет локальный кэш и управляемые файлы. При отказе должен явно перейти на ранее проверенную копию.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L286-L331"},{"id":"verify","name":"verify.ps1","group":"check","x":169,"y":10,"z":-44,"r":13,"body":"Отдельный проверяющий для локального клона или GitHub. Требует больше полей манифеста, чем sync.ps1.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/verify.ps1#L47-L57"},{"id":"cache","name":"Кэш","group":"delivery","x":-211,"y":-68,"z":-37,"r":12,"body":"Хранилище редакций по SHA и метаданных. Установка скрипта и обновление ядра — разные операции.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L163-L204"},{"id":"desktop","name":"Windows","group":"delivery","x":-123,"y":-131,"z":40,"r":15,"body":"Общий локальный загрузчик готовит полный текст и SessionStart для Claude Code и Codex. Наличие файлов ещё не подтверждает, что обе программы приняли их в контекст.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/tools/sync.ps1#L370-L420"},{"id":"cloud","name":"Чаты / облако","group":"delivery","x":28,"y":5,"z":77,"r":14,"body":"Подключение зависит от конкретного канала, проекта или профиля. Прикреплённая копия или снимок контейнера не равны свежему main.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/connections/universal.md#L11-L23"},{"id":"handoff","name":"Сессия агента","group":"work","x":8,"y":-84,"z":-14,"r":16,"body":"Читает полное ядро, сообщает уровень сверки и проверяет проект: dev, открытые PR, незаконченные изменения и работающую версию.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/CONNECT.md#L37-L57"},{"id":"project","name":"dev проекта","group":"work","x":184,"y":-72,"z":19,"r":15,"body":"Законченные проверенные правки передаются в dev или через PR в dev при наличии полномочий. Общее ядро не хранит эти правки.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md#L105-L115"},{"id":"journal","name":"Журнал","group":"work","x":116,"y":-153,"z":-22,"r":13,"body":"Объясняет, что решили, почему, что проверили и где остановились. Следующий агент сверяет решение с коммитом и состоянием поставки.","href":"https://github.com/FARTOFALOS/dinosaur/blob/3b1e002522c08fe4a98c57b80f0f5da0aa317409/AGENTS.md#L89-L115"}];
+const edges = [["main","core","фиксирует точный текст"],["main","connect","фиксирует порядок проверки"],["main","version","фиксирует манифест"],["core","sync","передаёт байты ядра"],["connect","sync","передаёт правила и файл сверки"],["version","sync","передаёт контрольные суммы"],["version","verify","сравнивает манифест с полученными файлами"],["sync","cache","сохраняет принятую редакцию"],["cache","desktop","обновляет управляемые файлы"],["connect","cloud","задаёт загрузку и честный отчёт"],["desktop","handoff","передаёт текст и результат хука"],["cloud","handoff","передаёт полный текст, если доступен"],["handoff","project","проверяет и при полномочиях записывает правку"],["handoff","journal","оставляет проверенные решения"],["project","journal","привязывает решение к коммиту"]];
+const palette={source:['#fbd977','Источник'],check:['#73d9fe','Сверка'],delivery:['#bb98ff','Доставка'],work:['#7cf6ce','Проектная работа']};
+const byId=Object.fromEntries(nodes.map(n=>[n.id,n]));
+const $=s=>document.getElementById(s);
+const sky=$('sky'), ctx=sky.getContext('2d');
+if(!ctx)return;
+sky.hidden=false;
+$('sky-controls').hidden=false;
+let yaw=-.18,pitch=.17,zoom=1,w=1,h=1,shown=[],selected=null,frame=0,start=null;
+const fingers=new Map(), buttons=new Map();
+const clamp=(n,a,b)=>Math.min(Math.max(n,a),b);
+let seed=73;
+const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+const stars=Array.from({length:250},()=>[rand(),rand(),rand(),rand()]);
+const plain=(tag,s)=>{const a=document.createElement(tag);a.textContent=s;return a};
+function selectNode(id){
+ selected=id;
+ const t=byId[id], links=$('planet-links'), list=$('planet-edges');
+ for(const [key,button] of buttons)button.setAttribute('aria-pressed',String(key===selected));
+ $('planet-group').textContent=t?palette[t.group][1].toUpperCase():'КАРТА СИСТЕМЫ';
+ $('planet-name').textContent=t?t.name:'Общий вид';
+ $('planet-body').textContent=t?t.body:'Цепочка слева доставляет правила на Windows, ветка через чаты и облако ведёт к сессии. Проектные правки и решения хранятся отдельно от общего ядра.';
+ list.replaceChildren();links.replaceChildren();
+ if(t){
+  for(const [a,b,detail] of edges){
+    if(a===id||b===id)list.append(plain('li',byId[a].name+' → '+byId[b].name+': '+detail+'.'));
+  }
+  const a=plain('a','Открыть исходник ↗');a.href=t.href;links.append(a);
+ }
+ redraw();
+}
+for(const n of nodes){
+ const b=plain('button',n.name);b.type='button';b.setAttribute('aria-pressed','false');
+ b.addEventListener('click',()=>selectNode(n.id));$('planet-buttons').append(b);buttons.set(n.id,b);
+}
+function mv(x,y,z,scale){
+ const cy=Math.cos(yaw), sy=Math.sin(yaw),cx=Math.cos(pitch),sx=Math.sin(pitch);
+ const a=x*cy+z*sy,b=-x*sy+z*cy;
+ const ay=y*cx-b*sx,depth=y*sx+b*cx;
+ const p=600/(600-depth);
+ return {x:w/2+a*scale*p,y:h/2-ay*scale*p,z:depth,p};
+}
+function redraw(){
+ if(frame)return;
+ frame=requestAnimationFrame(()=>{frame=0;draw()});
+}
+function fit(){
+ const rect=sky.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1);
+ w=Math.max(1,rect.width);h=Math.max(1,rect.height);
+ sky.width=Math.round(w*dpr);sky.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);redraw();
+}
+function line(a,b,bright,c){
+ const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+ if(L<a.rad+b.rad+9)return;
+ const x=dx/L,y=dy/L,fx=a.x+x*(a.rad+2),fy=a.y+y*(a.rad+2),
+       tx=b.x-x*(b.rad+4),ty=b.y-y*(b.rad+4),sz=bright?7:4;
+ const g=ctx.createLinearGradient(fx,fy,tx,ty);
+ g.addColorStop(0,bright?c:'#5c7090');g.addColorStop(1,bright?'#e1fbff':'#a6c3e6');
+ ctx.save();
+ ctx.globalAlpha=bright?.92:selected?.2:.57;ctx.strokeStyle=g;ctx.lineWidth=bright?2:1;
+ ctx.beginPath();ctx.moveTo(fx,fy);ctx.lineTo(tx,ty);ctx.stroke();
+ ctx.fillStyle=bright?'#e1fbff':'#a6c3e6';
+ ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-sz*x-sz*.6*y,ty-sz*y+sz*.6*x);ctx.lineTo(tx-sz*x+sz*.6*y,ty-sz*y-sz*.6*x);ctx.closePath();ctx.fill();ctx.restore();
+}
+function ring(p,rx,ry,rotation,c,alpha){
+ ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=c;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,rx,ry,rotation,0,Math.PI*2);ctx.stroke();ctx.restore();
+}
+function draw(){
+ if(w<4||h<4)return;
+ ctx.clearRect(0,0,w,h);
+ const bg=ctx.createRadialGradient(w*.51,h*.48,1,w*.55,h*.5,Math.max(w,h)*.73);
+ bg.addColorStop(0,'#172e56');bg.addColorStop(.58,'#0d1937');bg.addColorStop(1,'#060c22');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ for(const [u,v,a,s] of stars){ctx.fillStyle='rgba(180,215,248,'+(.10+.51*a*a)+')';ctx.fillRect(u*w,v*h,s*s*1.35+.4,s*s*1.35+.4);}
+ const scale=Math.min(w/530,h/430)*zoom, points={};
+ for(const n of nodes){const p=mv(n.x,n.y,n.z,scale);points[n.id]={...n,...p,rad:clamp(n.r*p.p*scale,.55*n.r,n.r*2.3)}}
+ for(const [a,b] of edges){line(points[a],points[b],selected===a||selected===b,palette[byId[a].group][0]);}
+ const drawing=Object.values(points).sort((a,b)=>a.z-b.z);shown=drawing;
+ for(const n of drawing){
+  const c=palette[n.group][0], active=selected===n.id, faded=selected&&!active&&!edges.some(([a,b])=>a===selected&&b===n.id||a===n.id&&b===selected);
+  ctx.save();ctx.globalAlpha=faded?.48:1;
+  const halo=ctx.createRadialGradient(n.x,n.y,n.rad*.7,n.x,n.y,n.rad*(active?3:2.1));
+  halo.addColorStop(0,c+'68');halo.addColorStop(1,c+'00');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(n.x,n.y,n.rad*(active?3:2.1),0,Math.PI*2);ctx.fill();
+  const sphere=ctx.createRadialGradient(n.x-n.rad*.33,n.y-n.rad*.4,.1,n.x+n.rad*.2,n.y+n.rad*.15,n.rad*1.14);
+  sphere.addColorStop(0,'#fff9ef');sphere.addColorStop(.25,c);sphere.addColorStop(.68,c);sphere.addColorStop(1,'#203253');
+  ctx.fillStyle=sphere;ctx.beginPath();ctx.arc(n.x,n.y,n.rad,0,Math.PI*2);ctx.fill();
+  if(n.id==='main'||n.id==='desktop'||n.id==='project')ring(n,n.rad*1.55,n.rad*.52,-.34,c,.68);
+  if(active)ring(n,n.rad+7,n.rad+7,0,'#effbff',.98);
+  ctx.restore();
+ }
+ const taken=[],labelOrder=[...drawing].sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)||Number(b.id==='main')-Number(a.id==='main')||b.z-a.z);
+ const font=w<500?12:14;
+ ctx.font='650 '+font+'px system-ui,sans-serif';ctx.textBaseline='middle';ctx.textAlign='left';
+ for(const n of labelOrder){
+  if(n.x<-10||n.x>w+10||n.y<-10||n.y>h+10)continue;
+  const len=ctx.measureText(n.name).width+12, ht=font+7;
+  let placed=null;
+  const ys=[n.y+n.rad+6,n.y-n.rad-6-ht,n.y+n.rad+ht+9,n.y-n.rad-2*ht-8];
+  for(const y of ys){
+   const x=clamp(n.x-len/2,4,w-len-4),box={x,y,len,ht};
+   if(y<4||y+ht>h-4)continue;
+   if(taken.some(t=>x<t.x+t.len+2&&x+len+2>t.x&&y<t.y+t.ht+2&&y+ht+2>t.y))continue;
+   if(drawing.some(t=>t.id!==n.id&&Math.abs(t.x-clamp(t.x,x,x+len))<t.rad+2&&Math.abs(t.y-clamp(t.y,y,y+ht))<t.rad+2))continue;
+   placed=box;break;
+  }
+  if(!placed)continue;
+  taken.push(placed);const {x,y}=placed;
+  ctx.fillStyle=n.id===selected?'#264763':'#0b162e';ctx.fillRect(x,y,len,ht);
+  ctx.fillStyle=n.id===selected?'#fff':'#e2ecfb';ctx.fillText(n.name,x+6,y+ht/2);
+  n.label=placed;
+ }
+}
+function zoomBy(f){
+ zoom=clamp(zoom*f,.52,2.45);$('zoom-label').textContent=Math.round(zoom*100)+'%';redraw();
+}
+function rotate(x,y){yaw=(yaw+x)%(Math.PI*2);pitch=clamp(pitch+y,-1.5,1.5);redraw()}
+function reset(){yaw=-.18;pitch=.17;zoom=1;zoomBy(1);selectNode(null)}
+function coords(e){const r=sky.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function choose(x,y){
+ const hit=[...shown].reverse().find(p=>Math.hypot(x-p.x,y-p.y)<Math.max(13,p.rad+4)||(p.label&&x>=p.label.x&&x<=p.label.x+p.label.len&&y>=p.label.y&&y<=p.label.y+p.label.ht));
+ if(hit)selectNode(hit.id);
+}
+sky.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ const p=coords(e);fingers.set(e.pointerId,p);sky.setPointerCapture(e.pointerId);
+ if(fingers.size===1)start={...p,moved:false};else if(start)start.moved=true;
+});
+const span=points=>Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+sky.addEventListener('pointermove',e=>{
+ const old=fingers.get(e.pointerId),p=coords(e);
+ if(!old)return;
+ const before=[...fingers.values()];fingers.set(e.pointerId,p);
+ if(fingers.size===2){const previous=span(before);if(previous>4)zoomBy(span([...fingers.values()])/previous);return}
+ if(fingers.size!==1)return;
+ if(start&&!start.moved&&Math.hypot(p.x-start.x,p.y-start.y)>4){start.moved=true;rotate((p.x-start.x)*.009,(p.y-start.y)*.009)}
+ else if(start?.moved)rotate((p.x-old.x)*.009,(p.y-old.y)*.009);
+});
+function release(e,tap){
+ if(!fingers.delete(e.pointerId))return;
+ if(!fingers.size){
+  if(tap&&start&&!start.moved){const p=coords(e);choose(p.x,p.y)}
+  start=null;
+ }
+}
+sky.addEventListener('pointerup',e=>release(e,true));
+sky.addEventListener('pointercancel',e=>release(e,false));
+sky.addEventListener('lostpointercapture',e=>release(e,false));
+sky.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();const d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1);zoomBy(Math.exp(-clamp(d,-400,400)*.0014))},{passive:false});
+sky.addEventListener('keydown',e=>{
+ const key={ArrowLeft:()=>rotate(-.21,0),ArrowRight:()=>rotate(.21,0),ArrowUp:()=>rotate(0,-.2),ArrowDown:()=>rotate(0,.2),'+':()=>zoomBy(1.16),'=':()=>zoomBy(1.16),'-':()=>zoomBy(1/1.16),Home:reset,Escape:()=>selectNode(null)}[e.key];
+ if(typeof key==='function'){e.preventDefault();key()}
+});
+$('sky-back').addEventListener('click',()=>zoomBy(1/1.18));
+$('sky-near').addEventListener('click',()=>zoomBy(1.18));
+$('sky-left').addEventListener('click',()=>rotate(-.34,0));
+$('sky-right').addEventListener('click',()=>rotate(.34,0));
+$('sky-reset').addEventListener('click',reset);
+selectNode(null);fit();
+if(typeof ResizeObserver==='function')new ResizeObserver(fit).observe(sky);else window.addEventListener('resize',fit);
+})();
+</script></body></html>
