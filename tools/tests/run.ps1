@@ -180,8 +180,10 @@ try {
   Check (-not (Test-Path -LiteralPath $codexHooks)) 'откат убрал управляемый hooks.json'
   [IO.File]::WriteAllText($codexHooks,'{"hooks":{"SessionStart":[]}}',$Utf8)
   $original = Sha $codexHooks
-  $r = Run-Sync (@('-Mode','Install') + $common)
+  $r = Run-Sync (@('-Mode','Install','-Catalog','test-owner/sample-index') + $common)
   Check ($r.code -eq 0 -and $r.out -match 'kept_existing' -and (Sha $codexHooks) -eq $original) 'сохранена чужая конфигурация Codex'
+  $r = Run-Sync (@('-Mode','Sync') + $common)
+  Check ($r.code -eq 0 -and [IO.File]::ReadAllText($codexMd).Contains('test-owner/sample-index') -and [IO.File]::ReadAllText($claudeMd).Contains('test-owner/sample-index')) 'адрес каталога сохранён после синхронизации'
   $r = Run-Sync (@('-Mode','Uninstall') + $common)
   Check ($r.code -eq 0 -and (Sha $codexHooks) -eq $original) 'откат сохранил чужие хуки Codex'
 } finally {

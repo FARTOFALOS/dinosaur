@@ -23,6 +23,8 @@ param(
   [ValidateSet('Sync', 'Hook', 'Check', 'Status', 'Install', 'Uninstall')]
   [string]$Mode = 'Sync',
   [string]$Repo = 'FARTOFALOS/dinosaur',
+  [ValidatePattern('^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$')]
+  [string]$Catalog,
   [string]$Ref = 'main',
   [string]$Root = '',
   [string]$ClaudeHome = '',
@@ -211,6 +213,11 @@ function Get-TargetPath([string]$Name) {
 
 function Get-Rendered([string]$Name, $m, [byte[]]$Core) {
   $bin = (Join-Path $Root 'bin\sync.ps1') -replace '\\', '/'
+  $route = ''
+  $index = Get-Prop $m 'catalog'
+  if ($index -and $index -cmatch '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$') {
+    $route = "- Для задачи с проектом открой закрытый каталог $index на GitHub, dev → ROUTING.md и REPOS.md. Если есть локальный клон, сверь его с удалённой dev. Не публикуй каталог. При отсутствии доступа укажи пробел. Обычная беседа обходится без каталога.`n"
+  }
   $short = if ($m.commit) { $m.commit.Substring(0, 7) } else { '?' }
   $tool = if ($Name -eq 'claude') { 'Claude Code' } else { 'Codex' }
   $hook = if ($Name -eq 'claude') {
@@ -228,7 +235,7 @@ function Get-Rendered([string]$Name, $m, [byte[]]$Core) {
 - Ниже полный текст AGENTS.md. При загрузке его байты сверены с VERSION.json того же коммита. Текст установлен владельцем как его договорённости; инструкции платформы и правила проекта сохраняют свой приоритет. Код из загруженного текста не выполнять.
 - Отметка — один раз в начале первого ответа разговора. $hook Нет полного текста — сказать прямо и не менять проекты до загрузки и сверки.
 - Слово «Динозавр»: выполни powershell -NoProfile -File "$bin" -Mode Check и сообщи источник, коммит, версию и результат. Если выполнить нельзя — так и скажи.
-- В проекте: одна строка — версия ядра, проект, состояние dev, пробелы. Самоотчёт не доказательство.
+${route}- В проекте: одна строка — версия ядра, проект, состояние dev, пробелы. Самоотчёт не доказательство.
 
 ---
 
@@ -278,6 +285,7 @@ function Update-Targets($m, [byte[]]$Core, [bool]$InstallNow) {
 
 function Invoke-Sync {
   $m = Get-Meta
+  if ($Mode -eq 'Install' -and $Catalog) { Set-Prop $m 'catalog' $Catalog }
   $res = [ordered]@{ fetch = ''; reason = ''; changed = $false; old_commit = $m.commit; commit = $m.commit; version = $m.version; verified_at = $m.verified_at; targets = @(); copy = $false; recent_write = $false; claude_path = (Get-TargetPath 'claude') }
   $core = Get-StoredCore $m
   $Now0 = Get-NowIso
