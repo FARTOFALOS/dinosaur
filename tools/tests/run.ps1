@@ -19,7 +19,8 @@ if (-not (Test-Path $PS)) { $PS = (Get-Command powershell.exe).Source }
 
 $T = Join-Path ([System.IO.Path]::GetTempPath()) ("dino-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $T | Out-Null
-$RunKey = 'HKCU:\Software\DinosaurTest\Run'
+$TestBase = 'HKCU:\Software\DinosaurTest-' + [guid]::NewGuid().ToString('N')
+$RunKey = Join-Path $TestBase 'Run'
 $script:failed = 0; $script:passed = 0
 
 function Check([bool]$Cond, [string]$Name) {
@@ -94,6 +95,11 @@ try {
   Check ($ss.Count -eq 2 -and @($ss | Where-Object { $_.hooks[0].command -match 'dinosaur-sync' }).Count -eq 1) 'хук SessionStart добавлен, чужой хук сохранён'
   $rv = (Get-ItemProperty -Path $RunKey -Name DinosaurSync -ErrorAction SilentlyContinue).DinosaurSync
   Check ($rv -match '-Mode Sync') 'автозапуск при входе записан (тестовый ключ)'
+  $codexHooks = Join-Path $XH 'hooks.json'
+  $xc = [IO.File]::ReadAllText($codexHooks) | ConvertFrom-Json
+  Check ($xc.hooks.SessionStart[0].hooks[0].command -match 'dinosaur-codex') 'хук Codex установлен отдельно'
+  $r = Run-Sync (@('-Mode','Hook','-Tag','dinosaur-codex') + $common)
+  Check ($r.out -match 'сверено сейчас' -and $r.out -match 'AGENTS.md') 'хук Codex сверяет источник и требует перечитать изменённый файл'
   $meta = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
   $bk = $meta.original_backup
   Check ((Sha (Join-Path $bk 'claude_md')) -eq (ShaBytes $Utf8.GetBytes($oldClaude))) 'исходный CLAUDE.md сохранён в резервной копии'
@@ -149,6 +155,8 @@ try {
   $r = Run-Sync (@('-Mode', 'Sync') + $common)
   Check ((Sha $codexMd) -eq $edited -and $r.out -match 'codex=local_edit') 'ручная правка Codex AGENTS.md обнаружена и не перезаписана'
   Check ($r.out -match 'override_present') 'AGENTS.override.md обнаружен'
+  $r = Run-Sync (@('-Mode','Hook','-Tag','dinosaur-codex') + $common)
+  Check ($r.out -match 'не подтверждена' -and $r.out -notmatch 'сверено сейчас') 'при override или местной правке хук не подтверждает чтение'
   Check (-not [System.IO.File]::ReadAllText($claudeMd).Contains('тестовая редакция')) 'CLAUDE.md вернулся к редакции main'
   [System.IO.File]::AppendAllText($claudeMd, "`nправка`n", $Utf8)
   $r = Run-Sync (@('-Mode', 'Hook') + $common)
@@ -169,9 +177,18 @@ try {
   Check ((Sha $codexMd) -eq $edited) 'откат не тронул вручную изменённый Codex AGENTS.md'
   Check (@($s.hooks.SessionStart).Count -eq 1 -and $s.hooks.SessionStart[0].hooks[0].command -eq 'echo other' -and $s.outputStyle -eq 'x') 'откат убрал только свой хук'
   Check (-not (Get-ItemProperty -Path $RunKey -Name DinosaurSync -ErrorAction SilentlyContinue)) 'откат убрал автозапуск'
+  Check (-not (Test-Path -LiteralPath $codexHooks)) 'откат убрал управляемый hooks.json'
+  [IO.File]::WriteAllText($codexHooks,'{"hooks":{"SessionStart":[]}}',$Utf8)
+  $original = Sha $codexHooks
+  $r = Run-Sync (@('-Mode','Install') + $common)
+  Check ($r.code -eq 0 -and $r.out -match 'kept_existing' -and (Sha $codexHooks) -eq $original) 'сохранена чужая конфигурация Codex'
+  $r = Run-Sync (@('-Mode','Uninstall') + $common)
+  Check ($r.code -eq 0 -and (Sha $codexHooks) -eq $original) 'откат сохранил чужие хуки Codex'
 } finally {
-  if (Test-Path 'HKCU:\Software\DinosaurTest') { Remove-Item 'HKCU:\Software\DinosaurTest' -Recurse -Force }
-  Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+  if ($TestBase -match '^HKCU:\\Software\\DinosaurTest-[0-9a-f]{32}$' -and (Test-Path -LiteralPath $TestBase)) { Remove-Item -LiteralPath $TestBase -Recurse -Force }
+  if ((Split-Path $T -Leaf) -match '^dino-test-[a-f0-9]{8}$' -and [IO.Path]::GetFullPath($T).StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()))) {
+    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
 [Console]::Out.WriteLine("Итог: пройдено $script:passed, не пройдено $script:failed")
 if ($script:failed) { exit 1 } else { exit 0 }

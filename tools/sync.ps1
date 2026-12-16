@@ -6,7 +6,7 @@
   Режимы:
     Sync      — сверить с GitHub (коммит main → файлы по этому коммиту → SHA256), обновить
                 проверенную копию и управляемые файлы. По умолчанию. Вызывается при входе в Windows.
-    Hook      — то же, но для хука SessionStart Claude Code: печатает JSON с сообщением в контекст.
+    Hook      — сверка SessionStart Claude Code или Codex (-Tag dinosaur-codex).
                 Никогда не завершается ошибкой.
     Check     — то же, с понятным отчётом (для команды «Динозавр»).
     Status    — показать сохранённое состояние без сети.
@@ -33,6 +33,7 @@ param(
   [string]$RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
   [switch]$NoRunKey,
   [switch]$NoClaudeHook,
+  [switch]$NoCodexHook,
   [string]$Now = '',
   [string]$Tag = '',
   [switch]$Quiet
@@ -190,7 +191,9 @@ function Save-Edition([string]$Commit, [byte[]]$Version, [byte[]]$Core, [byte[]]
 
 function Remove-OldEditions([string]$Keep, [string]$Prev) {
   if (-not (Test-Path -LiteralPath $StoreDir)) { return }
-  $all = @(Get-ChildItem -LiteralPath $StoreDir -Directory | Sort-Object LastWriteTimeUtc -Descending)
+  $all = @(Get-ChildItem -LiteralPath $StoreDir -Directory | Where-Object {
+    $_.Name -cmatch '^[0-9a-f]{40}$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+  } | Sort-Object LastWriteTimeUtc -Descending)
   $i = 0
   foreach ($d in $all) {
     if ($d.Name -eq $Keep -or $d.Name -eq $Prev) { continue }
@@ -213,7 +216,7 @@ function Get-Rendered([string]$Name, $m, [byte[]]$Core) {
   $hook = if ($Name -eq 'claude') {
     'Хук запуска сессии сообщает в контекст результат сверки: «сверено сейчас» — допустимо «🦕 Динозавр»; «редакция сменилась» — сначала полностью перечитай этот файл; «сверка не удалась» — «🦕 Динозавр · копия».'
   } else {
-    'Если в этой сессии сверка не выполнялась, отметка — «🦕 Динозавр · копия» (копия проверена в указанное время). «🦕 Динозавр» — только если команда Check в этой сессии сообщила «сверено сейчас».'
+    'Сверка при входе — через доверенный хук SessionStart Codex. Если в этой сессии нет результата хука, при наличии доступа выполни команду Check ниже. При смене версии перечитай полный обновлённый файл. «🦕 Динозавр» только после полной загрузки и успешной сверки текущей редакции в этой сессии. Без свежей сверки ранее проверенный текст обозначь «🦕 Динозавр · копия».'
   }
   $h = @"
 <!-- dinosaur:managed — файл создан sync.ps1. Ручная правка обнаруживается и не перезаписывается. Откат: powershell -NoProfile -File "$bin" -Mode Uninstall -->
@@ -311,7 +314,8 @@ function Invoke-Sync {
   if ($core) {
     $res.copy = $true
     $res.targets = Update-Targets $m $core ($Mode -eq 'Install')
-    $ct = Get-TargetState 'claude' $m
+    $client = if ($Tag -eq 'dinosaur-codex') { 'codex' } else { 'claude' }
+    $ct = Get-TargetState $client $m
     $wt = Get-Prop $ct 'written_ticks'
     if ($wt -and ([DateTime]::UtcNow.Ticks - [long]$wt) -lt [TimeSpan]::FromMinutes(2).Ticks) { $res.recent_write = $true }
   }
@@ -329,6 +333,16 @@ function Get-HookText($r) {
   $tgt = ($r.targets -join ', ')
   if (-not $r.copy) {
     return "Dinosaur: полного проверенного текста ядра нет ($($r.fetch): $($r.reason)). Скажи об этом владельцу прямо. Обычная беседа допустима; проекты не менять до загрузки и сверки полного текста."
+  }
+  if ($Tag -eq 'dinosaur-codex') {
+    $file = Get-TargetPath 'codex'
+    if ($tgt -notmatch 'codex=(current|updated|written|restored)' -or $tgt -match 'override_present|over_32k') {
+      return "Dinosaur: загрузка полного текста в Codex не подтверждена ($tgt). Не ставь отметку по одному статусу. Проверь источник и сообщи о расхождении."
+    }
+    if ($r.fetch -ne 'ok') {
+      return "Dinosaur: нет свежей сверки ($($r.fetch)). Для ранее проверенного полного текста — «🦕 Динозавр · копия». $base."
+    }
+    return "Dinosaur: сверено сейчас. $base. Сопоставь коммит в заголовке и наличие последнего раздела ядра. Если заголовок другой, раздела нет или файл изменился за время запуска, полностью перечитай $file до ответа. Только после этого допустимо «🦕 Динозавр», один раз на разговор."
   }
   if ($tgt -match 'claude=local_edit') {
     return "Dinosaur: ~/.claude/CLAUDE.md изменён вручную и не совпадает с проверенной копией — загруженный в сессию текст не сверен. Отметку «🦕 Динозавр» не ставить; сообщи владельцу. Проверенная копия: $base."
@@ -348,6 +362,30 @@ function Get-HookText($r) {
 function Get-ClaudeHookCommand {
   $bin = (Join-Path $Root 'bin\sync.ps1') -replace '\\', '/'
   return "powershell.exe -NoProfile -NonInteractive -File `"$bin`" -Mode Hook -Root `"$($Root -replace '\\','/')`" -ClaudeHome `"$($ClaudeHome -replace '\\','/')`" -CodexHome `"$($CodexHome -replace '\\','/')`" -TimeoutSec 5 -Tag $HookMarker"
+}
+
+function Set-CodexHook([bool]$Add) {
+  $path = Join-Path $CodexHome 'hooks.json'
+  $desc = 'Dinosaur SessionStart (user-owned, review with /hooks)'
+  $command = (Get-ClaudeHookCommand).Replace('-Tag dinosaur-sync','-Tag dinosaur-codex')
+  $entry = [ordered]@{
+    description = $desc
+    hooks = [ordered]@{ SessionStart = @([ordered]@{
+      matcher = 'startup|resume|clear|compact|fork'
+      hooks = @([ordered]@{ type = 'command'; command = $command; timeout = 30 })
+    }) }
+  }
+  $body = $entry | ConvertTo-Json -Depth 10
+  if (Test-Path -LiteralPath $path) {
+    # Не изменять существующие определения, даже если в них есть наш хук.
+    if ([IO.File]::ReadAllText($path) -cne $body) { return 'kept_existing' }
+    if ($Add) { return 'present_review_with_/hooks' }
+    Remove-Item -LiteralPath $path -Force
+    return 'removed'
+  }
+  if (-not $Add) { return 'absent' }
+  Write-AtomicText $path $body
+  return 'added_review_with_/hooks'
 }
 
 function Set-ClaudeHook([bool]$Add) {
@@ -382,6 +420,7 @@ function New-Backup([string]$Tag) {
   $items = @(
     @{ id = 'claude_md'; path = (Join-Path $ClaudeHome 'CLAUDE.md') },
     @{ id = 'claude_settings'; path = (Join-Path $ClaudeHome 'settings.json') },
+    @{ id = 'codex_hooks'; path = (Join-Path $CodexHome 'hooks.json') },
     @{ id = 'codex_agents'; path = (Join-Path $CodexHome 'AGENTS.md') }
   )
   foreach ($it in $items) {
@@ -408,6 +447,7 @@ Dinosaur — ручной откат
    claude_md       → $ClaudeHome\CLAUDE.md
    claude_settings → $ClaudeHome\settings.json  (или удалить из него блок hooks.SessionStart с пометкой $HookMarker)
    codex_agents    → $CodexHome\AGENTS.md  (если его не было — удалить файл)
+   codex_hooks     → $CodexHome\hooks.json (если раньше файла не было, убрать только созданный Dinosaur хук)
 2. Автозапуск: удалить значение $RunValueName в $RunKey
    (reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v $RunValueName /f)
 3. По желанию удалить папку $Root.
@@ -431,6 +471,7 @@ function Invoke-Install {
   }
   $hook = 'skipped'
   if (-not $NoClaudeHook) { $hook = Set-ClaudeHook $true }
+  if (-not $NoCodexHook) { $hook += ', codex=' + (Set-CodexHook $true) }
   $run = 'skipped'
   if (-not $NoRunKey) {
     if (-not (Test-Path $RunKey)) { New-Item -Path $RunKey -Force | Out-Null }
@@ -465,6 +506,7 @@ function Invoke-Uninstall {
     Set-Prop $t 'installed' $false
   }
   if (-not $NoClaudeHook) { $out += ('hook=' + (Set-ClaudeHook $false)) }
+  if (-not $NoCodexHook) { $out += ('codex_hook=' + (Set-CodexHook $false)) }
   if (-not $NoRunKey -and (Test-Path $RunKey)) {
     if (Get-ItemProperty -Path $RunKey -Name $RunValueName -ErrorAction SilentlyContinue) { Remove-ItemProperty -Path $RunKey -Name $RunValueName; $out += 'run=removed' } else { $out += 'run=absent' }
   }
