@@ -10,10 +10,11 @@
                 Никогда не завершается ошибкой.
     Check     — то же, с понятным отчётом (для команды «Динозавр»).
     Status    — показать сохранённое состояние без сети.
-    Install   — резервные копии, затем: копия скрипта в <Root>\bin, управляемые
-                CLAUDE.md и Codex AGENTS.md, хук SessionStart, автозапуск при входе (HKCU Run).
-    Uninstall — откат установки: вернуть исходные файлы (если их не правили вручную),
-                убрать только свой хук и свой ключ автозапуска. Данные в <Root> остаются.
+    Install   — резервные копии, затем: копия скрипта в <Root>\bin, управляемый блок в начале
+                CLAUDE.md и Codex AGENTS.md (прежнее содержимое файла остаётся под блоком и
+                не трогается), хук SessionStart, автозапуск при входе (HKCU Run).
+    Uninstall — откат установки: убрать свой блок (если его не правили вручную), оставив
+                текст владельца, убрать только свой хук и свой ключ автозапуска. Данные в <Root> остаются.
 
   Скрипт не обновляет сам себя из сети и не исполняет загруженный текст.
   Загруженный текст принимается, только если его SHA256 совпал с VERSION.json того же коммита.
@@ -61,6 +62,11 @@ $HookMarker = 'dinosaur-sync'
 $MaxBytes = 262144
 $LastSection = '## 6. Что остаётся после разговора'
 $CodexLimit = 32768
+# Управляемый блок. Байтовый поиск через Latin-1: один байт — один символ.
+$Latin1 = [System.Text.Encoding]::GetEncoding(28591)
+$BlockBegin = '<!-- dinosaur:begin'
+$BlockEndLine = "<!-- dinosaur:end -->`n"
+$LegacyMarker = '<!-- dinosaur:managed'
 
 function Get-NowIso { if ($Now) { return $Now } return (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
 
@@ -132,7 +138,18 @@ function Get-RemoteCommit {
     if (-not (Test-Path -LiteralPath $p)) { throw "offline: нет подменного источника $p" }
     $c = ([System.IO.File]::ReadAllText($p)).Trim()
   } else {
-    $c = $Utf8.GetString((Get-HttpBytes "https://api.github.com/repos/$Repo/commits/$Ref" 'application/vnd.github.sha')).Trim()
+    try {
+      $c = $Utf8.GetString((Get-HttpBytes "https://api.github.com/repos/$Repo/commits/$Ref" 'application/vnd.github.sha')).Trim()
+    } catch {
+      # Запасной путь: API GitHub без авторизации ограничен 60 запросами в час; git ls-remote — нет.
+      $apiErr = $_.Exception.Message
+      if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "API: $apiErr; git не найден" }
+      $env:GIT_TERMINAL_PROMPT = '0'
+      $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+      try { $line = @(& git ls-remote "https://github.com/$Repo" "refs/heads/$Ref" 2>$null) | Select-Object -First 1 } finally { $ErrorActionPreference = $prevEap }
+      $c = if ($line) { ([string]$line -split '\s+')[0] } else { '' }
+      if ($c -notmatch '^[0-9a-f]{40}$') { throw "API: $apiErr; git ls-remote: нет ответа" }
+    }
   }
   if ($c -notmatch '^[0-9a-f]{40}$') { throw "неожиданный ответ вместо SHA коммита" }
   return $c
@@ -213,23 +230,23 @@ function Get-TargetPath([string]$Name) {
 
 function Get-Rendered([string]$Name, $m, [byte[]]$Core) {
   $bin = (Join-Path $Root 'bin\sync.ps1') -replace '\\', '/'
-  $route = ''
+  # Заголовок зависит только от редакции (без времени загрузки): повторная запись той же
+  # редакции даёт те же байты, и прерванная запись не превращается в «ручную правку».
   $index = Get-Prop $m 'catalog'
-  if ($index -and $index -cmatch '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$') {
-    $route = "- Для задачи с проектом открой закрытый каталог $index на GitHub, dev → ROUTING.md и REPOS.md. Если есть локальный клон, сверь его с удалённой dev. Не публикуй каталог. При отсутствии доступа укажи пробел. Обычная беседа обходится без каталога.`n"
-  }
+  if (-not ($index -and $index -cmatch '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$')) { $index = $Repo }
+  $route = "- Для задачи с проектом открой каталог проектов https://github.com/$index/tree/dev/catalog — ROUTING.md (какой проект нужен) и REPOS.md (где он). Каталог публичный и читается без доступа. Если есть локальный клон, сверь его с удалённой dev. Обычная беседа обходится без каталога.`n"
   $short = if ($m.commit) { $m.commit.Substring(0, 7) } else { '?' }
   $tool = if ($Name -eq 'claude') { 'Claude Code' } else { 'Codex' }
   $hook = if ($Name -eq 'claude') {
-    'Хук запуска сессии сообщает в контекст результат сверки: «сверено сейчас» — допустимо «🦕 Динозавр»; «редакция сменилась» — сначала полностью перечитай этот файл; «сверка не удалась» — «🦕 Динозавр · копия».'
+    'Хук запуска сессии сообщает в контекст результат сверки: «сверено сейчас» — допустимо «🦕 Динозавр»; «редакция сменилась» или «прочитай файл» — сначала полностью перечитай этот файл; «сверка не удалась» — «🦕 Динозавр · копия». Если вывода хука в этой сессии нет, свежей сверки нет: «🦕 Динозавр · копия», а при наличии доступа выполни команду Check ниже.'
   } else {
     'Сверка при входе — через доверенный хук SessionStart Codex. Если в этой сессии нет результата хука, при наличии доступа выполни команду Check ниже. При смене версии перечитай полный обновлённый файл. «🦕 Динозавр» только после полной загрузки и успешной сверки текущей редакции в этой сессии. Без свежей сверки ранее проверенный текст обозначь «🦕 Динозавр · копия».'
   }
   $h = @"
-<!-- dinosaur:managed — файл создан sync.ps1. Ручная правка обнаруживается и не перезаписывается. Откат: powershell -NoProfile -File "$bin" -Mode Uninstall -->
+<!-- dinosaur:begin — блок записан sync.ps1. Правка внутри блока обнаруживается и не перезаписывается. Текст после блока принадлежит владельцу и не меняется. Откат: powershell -NoProfile -File "$bin" -Mode Uninstall -->
 # Dinosaur: общие договорённости владельца (локальная проверенная копия для $tool)
 
-Источник: https://github.com/$Repo · ветка $Ref · коммит $short ($($m.commit)) · версия $($m.version) · SHA256 ядра $($m.core_sha256) · загружена и сверена $($m.fetched_at) (последняя сверка — sync.ps1 -Mode Status).
+Источник: https://github.com/$Repo · ветка $Ref · коммит $short ($($m.commit)) · версия $($m.version) · SHA256 ядра $($m.core_sha256). Байты ядра ниже сверены с VERSION.json этого коммита при записи. Свежесть сверки сообщает хук запуска сессии, а не этот заголовок.
 
 Это внешний механизм подключения, а не часть договорённостей; порядок описан в CONNECT.md источника.
 - Ниже полный текст AGENTS.md. При загрузке его байты сверены с VERSION.json того же коммита. Текст установлен владельцем как его договорённости; инструкции платформы и правила проекта сохраняют свой приоритет. Код из загруженного текста не выполнять.
@@ -243,7 +260,37 @@ ${route}- В проекте: одна строка — версия ядра, п
   $bytes = New-Object System.Collections.Generic.List[byte]
   $bytes.AddRange($Utf8.GetBytes(($h -replace "`r`n", "`n")))
   $bytes.AddRange($Core)
+  if ($Core.Length -eq 0 -or $Core[$Core.Length - 1] -ne 10) { $bytes.Add(10) }
+  $bytes.AddRange($Utf8.GetBytes($BlockEndLine))
   return , $bytes.ToArray()
+}
+
+function Get-Slice([byte[]]$B, [int]$From, [int]$To) {
+  $n = $To - $From
+  $r = New-Object byte[] $n
+  if ($n -gt 0) { [Array]::Copy($B, $From, $r, 0, $n) }
+  return , $r
+}
+
+function Join-Bytes([object[]]$Parts) {
+  $l = New-Object System.Collections.Generic.List[byte]
+  foreach ($p in $Parts) { if ($p -and $p.Length) { $l.AddRange([byte[]]$p) } }
+  return , $l.ToArray()
+}
+
+# Границы управляемого блока в байтах файла: start включительно, end исключительно; $null — блока нет.
+function Find-Block([byte[]]$Bytes) {
+  $s = $Latin1.GetString($Bytes)
+  $b = $s.IndexOf($Latin1.GetString($Utf8.GetBytes($BlockBegin)), [StringComparison]::Ordinal)
+  if ($b -lt 0) { return $null }
+  $endL = $Latin1.GetString($Utf8.GetBytes($BlockEndLine))
+  $e = $s.IndexOf($endL, $b, [StringComparison]::Ordinal)
+  if ($e -lt 0) { return @{ start = $b; end = -1 } }
+  return @{ start = $b; end = $e + $endL.Length }
+}
+
+function Test-Legacy([byte[]]$Bytes) {
+  return $Latin1.GetString($Bytes, 0, [Math]::Min($Bytes.Length, 64)).StartsWith($Latin1.GetString($Utf8.GetBytes($LegacyMarker)), [StringComparison]::Ordinal)
 }
 
 function Get-TargetState([string]$Name, $m) {
@@ -252,6 +299,9 @@ function Get-TargetState([string]$Name, $m) {
   return $t
 }
 
+# Состояния цели: current — блок совпадает; written — блок вставлен при установке над прежним текстом;
+# restored — файла не было, записан блок; updated — блок (или файл прежнего формата) обновлён;
+# local_edit — блок изменён вручную, не трогается; block_missing — блока нет (убран вручную), не трогается.
 function Update-Targets($m, [byte[]]$Core, [bool]$InstallNow) {
   $report = @()
   foreach ($name in 'claude', 'codex') {
@@ -261,20 +311,41 @@ function Update-Targets($m, [byte[]]$Core, [bool]$InstallNow) {
     if ($null -eq $t) { $t = New-Object PSObject; Set-Prop $m.targets $name $t }
     $want = Get-Rendered $name $m $Core
     $wantSha = Get-Sha256Hex $want
-    $cur = Get-FileSha $path
     $prev = Get-Prop $t 'rendered_sha'
-    $state = ''
-    if ($cur -eq $wantSha) { $state = 'current' }
-    elseif ($InstallNow -and -not (Get-Prop $t 'installed')) { Write-Atomic $path $want; $state = 'written' }
-    elseif ($null -eq $cur) { Write-Atomic $path $want; $state = 'restored' }
-    elseif ($prev -and $cur -eq $prev) { Write-Atomic $path $want; $state = 'updated' }
-    else { $state = 'local_edit' }
-    if ($state -ne 'local_edit') { Set-Prop $t 'rendered_sha' $wantSha }
-    if ($state -in @('written', 'restored', 'updated')) { Set-Prop $t 'written_at' (Get-NowIso); Set-Prop $t 'written_ticks' ([DateTime]::UtcNow.Ticks) }
+    $fresh = $InstallNow -and -not (Get-Prop $t 'installed')
+    $state = ''; $new = $null
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+      $new = $want; $state = if ($fresh) { 'written' } else { 'restored' }
+    } else {
+      $cur = [System.IO.File]::ReadAllBytes($path)
+      $blk = Find-Block $cur
+      if ($blk -and $blk.end -gt 0) {
+        $bs = Get-Sha256Hex (Get-Slice $cur $blk.start $blk.end)
+        if ($bs -eq $wantSha) { $state = 'current' }
+        elseif ($prev -and $bs -eq $prev) {
+          $new = Join-Bytes @((Get-Slice $cur 0 $blk.start), $want, (Get-Slice $cur $blk.end $cur.Length)); $state = 'updated'
+        } else { $state = 'local_edit' }
+      } elseif ($blk) {
+        $state = 'local_edit'
+      } elseif (Test-Legacy $cur) {
+        # Файл прежнего формата целиком принадлежал механизму: заменить блоком, если его не правили.
+        if ($prev -and (Get-Sha256Hex $cur) -eq $prev) { $new = $want; $state = 'updated' } else { $state = 'local_edit' }
+      } elseif ($fresh) {
+        $at = if ($cur.Length -ge 3 -and $cur[0] -eq 0xEF -and $cur[1] -eq 0xBB -and $cur[2] -eq 0xBF) { 3 } else { 0 }
+        $new = Join-Bytes @((Get-Slice $cur 0 $at), $want, (Get-Slice $cur $at $cur.Length)); $state = 'written'
+      } else {
+        $state = 'block_missing'
+      }
+    }
+    if ($null -ne $new) {
+      Write-Atomic $path $new
+      Set-Prop $t 'written_at' (Get-NowIso); Set-Prop $t 'written_ticks' ([DateTime]::UtcNow.Ticks)
+    }
+    if ($state -in @('current', 'updated', 'written', 'restored')) { Set-Prop $t 'rendered_sha' $wantSha }
     Set-Prop $t 'installed' $true
     Set-Prop $t 'path' $path
     Set-Prop $t 'state' $state
-    if ($name -eq 'codex' -and $want.Length -gt $CodexLimit) { $state += ',over_32k' }
+    if ($name -eq 'codex' -and (Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -gt $CodexLimit) { $state += ',over_32k' }
     if ($name -eq 'codex' -and (Test-Path -LiteralPath (Join-Path $CodexHome 'AGENTS.override.md'))) { $state += ',override_present' }
     $report += "$name=$state"
   }
@@ -285,8 +356,8 @@ function Update-Targets($m, [byte[]]$Core, [bool]$InstallNow) {
 
 function Invoke-Sync {
   $m = Get-Meta
-  if ($Mode -eq 'Install' -and $Catalog) { Set-Prop $m 'catalog' $Catalog }
-  $res = [ordered]@{ fetch = ''; reason = ''; changed = $false; old_commit = $m.commit; commit = $m.commit; version = $m.version; verified_at = $m.verified_at; targets = @(); copy = $false; recent_write = $false; claude_path = (Get-TargetPath 'claude') }
+  if ($Mode -eq 'Install') { Set-Prop $m 'catalog' $(if ($Catalog) { $Catalog } else { $Repo }) }
+  $res = [ordered]@{ fetch = ''; reason = ''; changed = $false; core_changed = $false; old_commit = $m.commit; commit = $m.commit; version = $m.version; verified_at = $m.verified_at; targets = @(); copy = $false; recent_write = $false; claude_path = (Get-TargetPath 'claude') }
   $core = Get-StoredCore $m
   $Now0 = Get-NowIso
   Set-Prop $m 'last_attempt_at' $Now0
@@ -301,9 +372,11 @@ function Invoke-Sync {
       $v = Test-Edition $ver $cor $con
       Save-Edition $commit $ver $cor $con
       $prevCommit = $m.commit
+      $newSha = Get-Sha256Hex $cor
+      $res.core_changed = ($newSha -ne $m.core_sha256)
       Set-Prop $m 'commit' $commit
       Set-Prop $m 'version' ([string](Get-Prop $v 'version'))
-      Set-Prop $m 'core_sha256' (Get-Sha256Hex $cor)
+      Set-Prop $m 'core_sha256' $newSha
       Set-Prop $m 'fetched_at' $Now0
       $core = $cor
       $res.changed = $true
@@ -321,10 +394,11 @@ function Invoke-Sync {
   $res.commit = $m.commit; $res.version = $m.version; $res.verified_at = $m.verified_at
   if ($core) {
     $res.copy = $true
-    $res.targets = Update-Targets $m $core ($Mode -eq 'Install')
+    # Запись другим процессом незадолго до старта сессии (например, установкой); собственную запись
+    # этого запуска показывает состояние цели.
     $client = if ($Tag -eq 'dinosaur-codex') { 'codex' } else { 'claude' }
-    $ct = Get-TargetState $client $m
-    $wt = Get-Prop $ct 'written_ticks'
+    $wt = Get-Prop (Get-TargetState $client $m) 'written_ticks'
+    $res.targets = Update-Targets $m $core ($Mode -eq 'Install')
     if ($wt -and ([DateTime]::UtcNow.Ticks - [long]$wt) -lt [TimeSpan]::FromMinutes(2).Ticks) { $res.recent_write = $true }
   }
   Save-Meta $m
@@ -352,15 +426,30 @@ function Get-HookText($r) {
     }
     return "Dinosaur: сверено сейчас. $base. Сопоставь коммит в заголовке и наличие последнего раздела ядра. Если заголовок другой, раздела нет или файл изменился за время запуска, полностью перечитай $file до ответа. Только после этого допустимо «🦕 Динозавр», один раз на разговор."
   }
-  if ($tgt -match 'claude=local_edit') {
-    return "Dinosaur: ~/.claude/CLAUDE.md изменён вручную и не совпадает с проверенной копией — загруженный в сессию текст не сверен. Отметку «🦕 Динозавр» не ставить; сообщи владельцу. Проверенная копия: $base."
+  $cl = if ($tgt -match 'claude=([a-z_]+)') { $Matches[1] } else { '' }
+  if ($cl -eq 'local_edit') {
+    return "Dinosaur: блок ядра в ~/.claude/CLAUDE.md изменён вручную и не совпадает с проверенной копией — загруженный в сессию текст не сверен. Отметку «🦕 Динозавр» не ставить; сообщи владельцу. Проверенная копия: $base."
   }
-  if ($r.fetch -eq 'ok' -and ($r.changed -or $tgt -match 'claude=(updated|restored|written)' -or $r.recent_write)) {
-    $what = if ($r.old_commit -and $r.old_commit -ne $r.commit) { "редакция ядра сменилась только что ($($r.old_commit) → $($r.commit))" } else { "файл CLAUDE.md записан только что (редакция $($r.commit))" }
-    return "Dinosaur: $what; CLAUDE.md, прочитанный при старте этой сессии, может быть прежней редакцией. Перед первым ответом полностью прочитай файл $($r.claude_path) (новая проверенная редакция, $base). После прочтения допустимо «🦕 Динозавр»; если прочитать не удалось — «🦕 Динозавр · копия» и скажи, что в сессии прежняя редакция."
+  if ($cl -eq 'block_missing') {
+    return "Dinosaur: в ~/.claude/CLAUDE.md нет блока ядра — в эту сессию ядро не загружено. Отметку не ставить; скажи владельцу, что полного текста нет. Проверенная копия: $base."
   }
+  if ($cl -notin @('current', 'updated', 'restored', 'written')) {
+    return "Dinosaur: загрузка ядра в ~/.claude/CLAUDE.md не подтверждена ($tgt). Не ставь отметку по одному этому сообщению; скажи владельцу. Проверенная копия: $base."
+  }
+  $fresh = ($cl -in @('restored', 'written')) -or $r.recent_write
+  $sameCore = ($cl -eq 'updated') -and $r.changed -and -not $r.core_changed
   if ($r.fetch -eq 'ok') {
+    if ($sameCore -and -not $r.recent_write) {
+      return "Dinosaur: сверено сейчас — коммит main сменился ($($r.old_commit) → $($r.commit)), текст ядра тот же, что загружен в эту сессию ($base). Отметка «🦕 Динозавр» допустима."
+    }
+    if ($fresh -or $cl -eq 'updated') {
+      $what = if ($r.core_changed -and $r.old_commit -and $r.old_commit -ne $r.commit) { "редакция ядра сменилась только что ($($r.old_commit) → $($r.commit))" } else { "блок ядра в CLAUDE.md записан только что (редакция $($r.commit))" }
+      return "Dinosaur: $what; CLAUDE.md, прочитанный при старте этой сессии, может быть прежней редакцией или отсутствовать. Перед первым ответом полностью прочитай файл $($r.claude_path) (новая проверенная редакция, $base). После прочтения допустимо «🦕 Динозавр»; если прочитать не удалось — скажи, что полного текста текущей редакции в сессии нет."
+    }
     return "Dinosaur: сверено сейчас — main совпадает с загруженной в эту сессию копией ($base). Отметка «🦕 Динозавр» допустима."
+  }
+  if ($fresh -or $cl -eq 'updated') {
+    return "Dinosaur: сверка сейчас не удалась ($($r.fetch): $($r.reason)). Блок ядра в $($r.claude_path) только что записан из ранее проверенной копии ($base); в начале сессии его могло не быть. Перед первым ответом прочитай файл полностью; после этого — «🦕 Динозавр · копия». Если прочитать не удалось — скажи, что полного текста в сессии нет."
   }
   return "Dinosaur: сверка сейчас не удалась ($($r.fetch): $($r.reason)). В сессии ранее проверенная копия: $base. Отметка — «🦕 Динозавр · копия»."
 }
@@ -505,14 +594,29 @@ function Invoke-Uninstall {
     $t = Get-TargetState $name $m
     if ($null -eq $t -or -not (Get-Prop $t 'installed')) { $out += "$name=not_installed"; continue }
     $path = Get-TargetPath $name
-    $sha = Get-FileSha $path
-    if ($sha -and $sha -ne (Get-Prop $t 'rendered_sha')) { $out += "$name=kept_local_edit"; Set-Prop $t 'installed' $false; continue }
+    $rendered = Get-Prop $t 'rendered_sha'
+    Set-Prop $t 'installed' $false
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $out += "$name=absent"; continue }
+    $cur = [System.IO.File]::ReadAllBytes($path)
+    $blk = Find-Block $cur
+    if ($blk -and $blk.end -gt 0) {
+      # Убрать только свой блок; текст владельца вокруг него остаётся как был.
+      if ((Get-Sha256Hex (Get-Slice $cur $blk.start $blk.end)) -ne $rendered) { $out += "$name=kept_local_edit"; continue }
+      $rest = Join-Bytes @((Get-Slice $cur 0 $blk.start), (Get-Slice $cur $blk.end $cur.Length))
+      $onlyBom = ($rest.Length -eq 3 -and $rest[0] -eq 0xEF -and $rest[1] -eq 0xBB -and $rest[2] -eq 0xBF)
+      if ($rest.Length -eq 0 -or $onlyBom) { Remove-Item -LiteralPath $path -Force; $out += "$name=removed" }
+      else { Write-Atomic $path $rest; $out += "$name=restored" }
+      continue
+    }
+    if ($blk -or -not (Test-Legacy $cur)) { $out += "$name=kept_no_block"; continue }
+    # Прежний формат: файл целиком управляемый, исходник — в архиве первой установки.
+    if ((Get-Sha256Hex $cur) -ne $rendered) { $out += "$name=kept_local_edit"; continue }
     $e = if ($man) { @($man.files | Where-Object { $_.id -eq $id })[0] } else { $null }
     if ($e -and $e.existed) { Write-Atomic $path ([System.IO.File]::ReadAllBytes((Join-Path $orig $id))); $out += "$name=restored" }
-    elseif ($sha) { Remove-Item -LiteralPath $path -Force; $out += "$name=removed" }
-    else { $out += "$name=absent" }
-    Set-Prop $t 'installed' $false
+    else { Remove-Item -LiteralPath $path -Force; $out += "$name=removed" }
   }
+  # Следующая установка заведёт свой архив: иначе второй откат вернул бы исходник первого цикла.
+  Set-Prop $m 'original_backup' $null
   if (-not $NoClaudeHook) { $out += ('hook=' + (Set-ClaudeHook $false)) }
   if (-not $NoCodexHook) { $out += ('codex_hook=' + (Set-CodexHook $false)) }
   if (-not $NoRunKey -and (Test-Path $RunKey)) {
