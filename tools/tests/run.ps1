@@ -1,0 +1,177 @@
+﻿<#
+.SYNOPSIS
+  Тесты Dinosaur на изолированных данных: временные папки и тестовый ключ реестра
+  HKCU:\Software\DinosaurTest\Run. Настройки пользователя не затрагиваются.
+#>
+[CmdletBinding()]
+param([string]$RepoDir = '')
+$ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSEdition -ne 'Core' -and $env:PSModulePath) {
+  $env:PSModulePath = (($env:PSModulePath -split ';') | Where-Object { $_ -and ($_ -notmatch '\\PowerShell\\' -or $_ -match 'WindowsPowerShell') }) -join ';'
+}
+$Utf8 = New-Object System.Text.UTF8Encoding($false)
+[Console]::OutputEncoding = $Utf8
+if (-not $RepoDir) { $RepoDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
+$Sync = Join-Path $RepoDir 'tools\sync.ps1'
+$Verify = Join-Path $RepoDir 'tools\verify.ps1'
+$PS = Join-Path $PSHOME 'powershell.exe'
+if (-not (Test-Path $PS)) { $PS = (Get-Command powershell.exe).Source }
+
+$T = Join-Path ([System.IO.Path]::GetTempPath()) ("dino-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $T | Out-Null
+$RunKey = 'HKCU:\Software\DinosaurTest\Run'
+$script:failed = 0; $script:passed = 0
+
+function Check([bool]$Cond, [string]$Name) {
+  if ($Cond) { $script:passed++; [Console]::Out.WriteLine("ok   $Name") } else { $script:failed++; [Console]::Out.WriteLine("FAIL $Name") }
+}
+function Sha([string]$p) {
+  if (-not (Test-Path -LiteralPath $p)) { return $null }
+  $h = [System.Security.Cryptography.SHA256]::Create()
+  try { return (-join ($h.ComputeHash([System.IO.File]::ReadAllBytes($p)) | ForEach-Object { $_.ToString('x2') })) } finally { $h.Dispose() }
+}
+function ShaBytes([byte[]]$b) { $h = [System.Security.Cryptography.SHA256]::Create(); try { return (-join ($h.ComputeHash($b) | ForEach-Object { $_.ToString('x2') })) } finally { $h.Dispose() } }
+function Run-Sync([string[]]$A) {
+  $ErrorActionPreference = 'Continue'
+  $out = & $PS -NoProfile -NonInteractive -File $Sync @A 2>&1 | Out-String
+  return @{ out = $out; code = $LASTEXITCODE }
+}
+
+# ---- подменный источник: три редакции ----
+$Src = Join-Path $T 'source'
+function New-Edition([string]$Commit, [byte[]]$Core, [string]$Version, [switch]$Corrupt) {
+  $d = Join-Path $Src $Commit; New-Item -ItemType Directory -Force -Path $d | Out-Null
+  $con = [System.IO.File]::ReadAllBytes((Join-Path $RepoDir 'CONNECT.md'))
+  $v = [System.IO.File]::ReadAllText((Join-Path $RepoDir 'VERSION.json'), $Utf8) | ConvertFrom-Json
+  $v.version = $Version; $v.core_sha256 = ShaBytes $Core; $v.core_bytes = $Core.Length
+  [System.IO.File]::WriteAllText((Join-Path $d 'VERSION.json'), ($v | ConvertTo-Json), $Utf8)
+  [System.IO.File]::WriteAllBytes((Join-Path $d 'CONNECT.md'), $con)
+  $write = $Core
+  if ($Corrupt) { $write = $Core + $Utf8.GetBytes("`nподмена`n") }
+  [System.IO.File]::WriteAllBytes((Join-Path $d 'AGENTS.md'), $write)
+}
+function Set-Main([string]$Commit) { New-Item -ItemType Directory -Force -Path (Join-Path $Src 'refs') | Out-Null; [System.IO.File]::WriteAllText((Join-Path $Src 'refs\main'), $Commit) }
+
+$core1 = [System.IO.File]::ReadAllBytes((Join-Path $RepoDir 'AGENTS.md'))
+$core2 = $core1 + $Utf8.GetBytes("`n<!-- тестовая редакция -->`n")
+$c1 = '1' * 40; $c2 = '2' * 40; $c3 = '3' * 40
+New-Edition $c1 $core1 '2.0'
+New-Edition $c2 $core2 '2.0-test'
+New-Edition $c3 $core2 '2.0-bad' -Corrupt
+Set-Main $c1
+
+$Root = Join-Path $T 'root'; $CH = Join-Path $T 'claude'; $XH = Join-Path $T 'codex'
+New-Item -ItemType Directory -Force -Path $CH, $XH | Out-Null
+$oldClaude = "# старая пользовательская память`n"
+[System.IO.File]::WriteAllText((Join-Path $CH 'CLAUDE.md'), $oldClaude, $Utf8)
+$settings0 = '{"outputStyle":"x","hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo other"}]}],"Stop":[{"hooks":[{"type":"command","command":"echo stop"}]}]}}'
+[System.IO.File]::WriteAllText((Join-Path $CH 'settings.json'), $settings0, $Utf8)
+$common = @('-Root', $Root, '-ClaudeHome', $CH, '-CodexHome', $XH, '-FixtureDir', $Src, '-RunKey', $RunKey)
+$claudeMd = Join-Path $CH 'CLAUDE.md'; $codexMd = Join-Path $XH 'AGENTS.md'
+
+try {
+  # 0. Целостность репозитория
+  $o = & $PS -NoProfile -NonInteractive -File $Verify -Path $RepoDir 2>&1 | Out-String
+  Check ($LASTEXITCODE -eq 0) "репозиторий: хэши VERSION.json и отсутствие частных данных ($($o.Trim()))"
+
+  # 1. Нет копии, нет сети: честный ответ, установка ничего не меняет
+  $r = Run-Sync (@('-Mode', 'Hook', '-Offline') + $common)
+  Check ($r.out -match 'полного проверенного текста ядра нет') 'без копии и сети хук говорит, что полного текста нет'
+  $r = Run-Sync (@('-Mode', 'Install', '-Offline') + $common)
+  Check ($r.code -ne 0 -and (Sha $claudeMd) -eq (ShaBytes $Utf8.GetBytes($oldClaude)) -and -not (Test-Path $codexMd)) 'установка без проверенной копии отказывается и не меняет файлы'
+
+  # 2. Установка
+  $r = Run-Sync (@('-Mode', 'Install') + $common)
+  Check ($r.code -eq 0) "установка проходит ($($r.out.Trim()))"
+  $cm = [System.IO.File]::ReadAllBytes($claudeMd)
+  $tail = $cm[($cm.Length - $core1.Length)..($cm.Length - 1)]
+  Check ((ShaBytes ([byte[]]$tail)) -eq (ShaBytes $core1)) 'CLAUDE.md заканчивается полным ядром байт в байт'
+  Check ([System.IO.File]::ReadAllText($claudeMd).StartsWith('<!-- dinosaur:managed')) 'CLAUDE.md помечен как управляемый'
+  Check ((Test-Path $codexMd) -and (Get-Item $codexMd).Length -lt 32768) 'Codex AGENTS.md создан и меньше 32 КиБ'
+  $s = [System.IO.File]::ReadAllText((Join-Path $CH 'settings.json')) | ConvertFrom-Json
+  $ss = @($s.hooks.SessionStart)
+  Check ($s.outputStyle -eq 'x' -and @($s.hooks.Stop).Count -eq 1) 'посторонние настройки сохранены'
+  Check ($ss.Count -eq 2 -and @($ss | Where-Object { $_.hooks[0].command -match 'dinosaur-sync' }).Count -eq 1) 'хук SessionStart добавлен, чужой хук сохранён'
+  $rv = (Get-ItemProperty -Path $RunKey -Name DinosaurSync -ErrorAction SilentlyContinue).DinosaurSync
+  Check ($rv -match '-Mode Sync') 'автозапуск при входе записан (тестовый ключ)'
+  $meta = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
+  $bk = $meta.original_backup
+  Check ((Sha (Join-Path $bk 'claude_md')) -eq (ShaBytes $Utf8.GetBytes($oldClaude))) 'исходный CLAUDE.md сохранён в резервной копии'
+  Check (Test-Path (Join-Path $Root 'bin\sync.ps1')) 'скрипт скопирован в bin'
+
+  # 3. Идемпотентность
+  $h1 = Sha $claudeMd; $h2 = Sha $codexMd; $h3 = Sha (Join-Path $CH 'settings.json')
+  $r = Run-Sync (@('-Mode', 'Install') + $common)
+  $r2 = Run-Sync (@('-Mode', 'Sync') + $common)
+  $s = [System.IO.File]::ReadAllText((Join-Path $CH 'settings.json')) | ConvertFrom-Json
+  Check ((Sha $claudeMd) -eq $h1 -and (Sha $codexMd) -eq $h2 -and (Sha (Join-Path $CH 'settings.json')) -eq $h3 -and @($s.hooks.SessionStart).Count -eq 2) 'повторная установка и сверка ничего не меняют'
+  Check ($r2.code -eq 0 -and $r2.out -match 'сверено сейчас' -and $r2.out -match 'claude=current') "сверка без изменений: «сверено сейчас» ($($r2.out.Trim()))"
+
+  # 4. Хук: свежая запись → просьба перечитать; старая → «сверено сейчас»
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  Check ($r.out -match 'hookSpecificOutput' -and $r.out -match 'перечитай|прочитай') 'хук сразу после записи просит перечитать файл'
+  $mj = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
+  $mj.targets.claude.written_ticks = 0
+  [System.IO.File]::WriteAllText((Join-Path $Root 'meta.json'), ($mj | ConvertTo-Json -Depth 10), $Utf8)
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  $j = $r.out | ConvertFrom-Json
+  Check ($j.hookSpecificOutput.additionalContext -match 'сверено сейчас' -and $j.hookSpecificOutput.additionalContext -match '🦕 Динозавр') 'хук: «сверено сейчас», допустима отметка'
+
+  # 5. Смена тестовой редакции
+  Set-Main $c2
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  $j = $r.out | ConvertFrom-Json
+  Check ($j.hookSpecificOutput.additionalContext -match 'сменилась') 'хук сообщает о смене редакции и просит перечитать'
+  Check ([System.IO.File]::ReadAllText($claudeMd).Contains('тестовая редакция') -and [System.IO.File]::ReadAllText($codexMd).Contains('тестовая редакция')) 'оба файла получили новую редакцию'
+  $meta = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
+  Check ($meta.commit -eq $c2 -and $meta.version -eq '2.0-test') 'метаданные: новый коммит и версия'
+
+  # 6. Повреждённый хэш
+  Set-Main $c3
+  $before = Sha $claudeMd
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  $meta = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
+  Check ($r.code -eq 3 -and (Sha $claudeMd) -eq $before -and $meta.commit -eq $c2) 'повреждённый хэш отвергнут, прежняя копия сохранена'
+  Check (-not (Test-Path (Join-Path $Root "store\$c3"))) 'отвергнутая редакция не сохранена'
+
+  # 7. Без сети
+  $r = Run-Sync (@('-Mode', 'Hook', '-Offline') + $common)
+  $j = $r.out | ConvertFrom-Json
+  Check ($j.hookSpecificOutput.additionalContext -match 'Динозавр · копия' -and (Sha $claudeMd) -eq $before) 'без сети: «копия», файлы не тронуты'
+  $r = Run-Sync (@('-Mode', 'Sync', '-Offline') + $common)
+  Check ($r.code -eq 1 -and $r.out -match 'сверка не удалась') 'без сети Sync честно сообщает о неудаче (код 1)'
+
+  # 8. Ручная правка и override
+  [System.IO.File]::AppendAllText($codexMd, "`nручная правка`n", $Utf8)
+  $edited = Sha $codexMd
+  New-Item -ItemType File -Path (Join-Path $XH 'AGENTS.override.md') -Force | Out-Null
+  Set-Main $c1
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  Check ((Sha $codexMd) -eq $edited -and $r.out -match 'codex=local_edit') 'ручная правка Codex AGENTS.md обнаружена и не перезаписана'
+  Check ($r.out -match 'override_present') 'AGENTS.override.md обнаружен'
+  Check (-not [System.IO.File]::ReadAllText($claudeMd).Contains('тестовая редакция')) 'CLAUDE.md вернулся к редакции main'
+  [System.IO.File]::AppendAllText($claudeMd, "`nправка`n", $Utf8)
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  Check ($r.out -match 'изменён вручную') 'хук предупреждает о ручной правке CLAUDE.md'
+  $content = [System.IO.File]::ReadAllText($claudeMd)
+  [System.IO.File]::WriteAllText($claudeMd, $content.Substring(0, $content.Length - "`nправка`n".Length), $Utf8)
+
+  # 9. Повреждение локальной копии: восстанавливается из источника
+  $meta = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
+  [System.IO.File]::AppendAllText((Join-Path $Root "store\$($meta.commit)\AGENTS.md"), 'x')
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  Check ($r.code -eq 0 -and (Sha (Join-Path $Root "store\$($meta.commit)\AGENTS.md")) -eq (ShaBytes $core1)) 'испорченная локальная копия заменена сверенной'
+
+  # 10. Откат
+  $r = Run-Sync (@('-Mode', 'Uninstall') + $common)
+  $s = [System.IO.File]::ReadAllText((Join-Path $CH 'settings.json')) | ConvertFrom-Json
+  Check ([System.IO.File]::ReadAllText($claudeMd) -eq $oldClaude) 'откат вернул исходный CLAUDE.md'
+  Check ((Sha $codexMd) -eq $edited) 'откат не тронул вручную изменённый Codex AGENTS.md'
+  Check (@($s.hooks.SessionStart).Count -eq 1 -and $s.hooks.SessionStart[0].hooks[0].command -eq 'echo other' -and $s.outputStyle -eq 'x') 'откат убрал только свой хук'
+  Check (-not (Get-ItemProperty -Path $RunKey -Name DinosaurSync -ErrorAction SilentlyContinue)) 'откат убрал автозапуск'
+} finally {
+  if (Test-Path 'HKCU:\Software\DinosaurTest') { Remove-Item 'HKCU:\Software\DinosaurTest' -Recurse -Force }
+  Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+}
+[Console]::Out.WriteLine("Итог: пройдено $script:passed, не пройдено $script:failed")
+if ($script:failed) { exit 1 } else { exit 0 }

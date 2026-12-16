@@ -1,0 +1,13 @@
+{
+  "name": "dinosaur",
+  "version": "2.0",
+  "core_title": "Пространство сотворчества (AGENTS.md v2, русская редакция, принята владельцем)",
+  "core_file": "AGENTS.md",
+  "core_sha256": "d60aea3c582f612eef9d360445be6b5e044cad69b0764d97c2cd794f92dddc8a",
+  "core_bytes": 24830,
+  "core_git_blob": "78c6d0f3ebb4fb9c4bac8a1b4c3d36a44b23fe96",
+  "connect_file": "CONNECT.md",
+  "connect_sha256": "65573d1c1e9779041b457d074ca3f6d95369917dff3c95a86b7facf7ac49a886",
+  "connect_git_blob": "1a1ee0fb51a5de0653f3aa1b01325d98e27dd817",
+  "commit": "не хранится в этом файле: коммит берётся из GitHub (ветка main) в момент сверки, файлы скачиваются по этому коммиту"
+}
