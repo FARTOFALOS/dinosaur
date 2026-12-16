@@ -14,6 +14,8 @@
 | [`VERSION.json`](VERSION.json) | Версия, SHA256 и git-blob ядра и `CONNECT.md`. Коммит берётся из GitHub в момент сверки. |
 | [`connections/`](connections/) | Рекомендации для сред: Claude Code, Codex, Codex Cloud, Claude-чат, ChatGPT, Dot, Duet, любая другая. |
 | [`tools/`](tools/) | `verify.ps1` — проверка; `sync.ps1` — локальная доставка сверенной копии для Claude Code и Codex на Windows; `tests/`. |
+| [`catalog/`](https://github.com/FARTOFALOS/dinosaur/tree/dev/catalog) (`dev`) | Каталог проектов владельца: какой проект по смыслу просьбы, где он, его журнал; решения владельца; опыт подключения его сред. |
+| [`JOURNAL.md`](https://github.com/FARTOFALOS/dinosaur/blob/dev/JOURNAL.md) (`dev`) | Журнал работы над Dinosaur: кто что сделал, почему, что открыто. Агенты — одна команда; кто продолжает, начинает отсюда. |
 
 ## Принципы
 

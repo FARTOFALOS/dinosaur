@@ -84,10 +84,10 @@ try {
   # 2. Установка
   $r = Run-Sync (@('-Mode', 'Install') + $common)
   Check ($r.code -eq 0) "установка проходит ($($r.out.Trim()))"
-  $cm = [System.IO.File]::ReadAllBytes($claudeMd)
-  $tail = $cm[($cm.Length - $core1.Length)..($cm.Length - 1)]
-  Check ((ShaBytes ([byte[]]$tail)) -eq (ShaBytes $core1)) 'CLAUDE.md заканчивается полным ядром байт в байт'
-  Check ([System.IO.File]::ReadAllText($claudeMd).StartsWith('<!-- dinosaur:managed')) 'CLAUDE.md помечен как управляемый'
+  $L1 = [System.Text.Encoding]::GetEncoding(28591)
+  Check ($L1.GetString([System.IO.File]::ReadAllBytes($claudeMd)).Contains($L1.GetString($core1) + '<!-- dinosaur:end -->')) 'блок CLAUDE.md содержит полное ядро байт в байт'
+  Check ([System.IO.File]::ReadAllText($claudeMd).StartsWith('<!-- dinosaur:begin')) 'CLAUDE.md начинается с управляемого блока'
+  Check ([System.IO.File]::ReadAllText($claudeMd).EndsWith("<!-- dinosaur:end -->`n" + $oldClaude)) 'прежний текст CLAUDE.md сохранён под блоком'
   Check ((Test-Path $codexMd) -and (Get-Item $codexMd).Length -lt 32768) 'Codex AGENTS.md создан и меньше 32 КиБ'
   $s = [System.IO.File]::ReadAllText((Join-Path $CH 'settings.json')) | ConvertFrom-Json
   $ss = @($s.hooks.SessionStart)
@@ -147,8 +147,17 @@ try {
   $r = Run-Sync (@('-Mode', 'Sync', '-Offline') + $common)
   Check ($r.code -eq 1 -and $r.out -match 'сверка не удалась') 'без сети Sync честно сообщает о неудаче (код 1)'
 
-  # 8. Ручная правка и override
-  [System.IO.File]::AppendAllText($codexMd, "`nручная правка`n", $Utf8)
+  # 8. Текст владельца вне блока, ручная правка внутри блока и override
+  [System.IO.File]::AppendAllText($claudeMd, "заметка владельца`n", $Utf8)
+  Set-Main $c1
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  $ct = [System.IO.File]::ReadAllText($claudeMd)
+  Check ($r.out -match 'claude=updated' -and -not $ct.Contains('тестовая редакция') -and $ct.EndsWith("заметка владельца`n")) 'новая редакция дошла, текст владельца под блоком сохранён'
+  [System.IO.File]::WriteAllText($claudeMd, $ct.Substring(0, $ct.Length - "заметка владельца`n".Length), $Utf8)
+  Set-Main $c2
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  $ctext = [System.IO.File]::ReadAllText($codexMd)
+  [System.IO.File]::WriteAllText($codexMd, $ctext.Replace('# Пространство сотворчества', '# Пространство сотворчества (ручная правка)'), $Utf8)
   $edited = Sha $codexMd
   New-Item -ItemType File -Path (Join-Path $XH 'AGENTS.override.md') -Force | Out-Null
   Set-Main $c1
@@ -158,11 +167,11 @@ try {
   $r = Run-Sync (@('-Mode','Hook','-Tag','dinosaur-codex') + $common)
   Check ($r.out -match 'не подтверждена' -and $r.out -notmatch 'сверено сейчас') 'при override или местной правке хук не подтверждает чтение'
   Check (-not [System.IO.File]::ReadAllText($claudeMd).Contains('тестовая редакция')) 'CLAUDE.md вернулся к редакции main'
-  [System.IO.File]::AppendAllText($claudeMd, "`nправка`n", $Utf8)
-  $r = Run-Sync (@('-Mode', 'Hook') + $common)
-  Check ($r.out -match 'изменён вручную') 'хук предупреждает о ручной правке CLAUDE.md'
   $content = [System.IO.File]::ReadAllText($claudeMd)
-  [System.IO.File]::WriteAllText($claudeMd, $content.Substring(0, $content.Length - "`nправка`n".Length), $Utf8)
+  [System.IO.File]::WriteAllText($claudeMd, $content.Replace('# Пространство сотворчества', '# Пространство сотворчества!'), $Utf8)
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  Check ($r.out -match 'изменён вручную') 'хук предупреждает о ручной правке блока CLAUDE.md'
+  [System.IO.File]::WriteAllText($claudeMd, $content, $Utf8)
 
   # 9. Повреждение локальной копии: восстанавливается из источника
   $meta = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
@@ -183,9 +192,60 @@ try {
   $r = Run-Sync (@('-Mode','Install','-Catalog','test-owner/sample-index') + $common)
   Check ($r.code -eq 0 -and $r.out -match 'kept_existing' -and (Sha $codexHooks) -eq $original) 'сохранена чужая конфигурация Codex'
   $r = Run-Sync (@('-Mode','Sync') + $common)
-  Check ($r.code -eq 0 -and [IO.File]::ReadAllText($codexMd).Contains('test-owner/sample-index') -and [IO.File]::ReadAllText($claudeMd).Contains('test-owner/sample-index')) 'адрес каталога сохранён после синхронизации'
+  Check ($r.code -eq 0 -and [IO.File]::ReadAllText($claudeMd).Contains('test-owner/sample-index')) 'адрес каталога сохранён после синхронизации'
+  Check ((Sha $codexMd) -eq $edited -and $r.out -match 'codex=local_edit') 'повторная установка не перезаписала правку пользователя в Codex AGENTS.md'
   $r = Run-Sync (@('-Mode','Uninstall') + $common)
   Check ($r.code -eq 0 -and (Sha $codexHooks) -eq $original) 'откат сохранил чужие хуки Codex'
+  Check ([System.IO.File]::ReadAllText($claudeMd) -eq $oldClaude) 'второй откат снова вернул исходный CLAUDE.md'
+
+  # 11. Без установки хук не подтверждает загрузку
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  Check ($r.out -match 'не подтверждена' -and $r.out -notmatch 'сверено сейчас') 'после отката хук не говорит «сверено сейчас»'
+
+  # 12. Цикл A → установка → откат → B → установка → откат возвращает B
+  $userB = "# память владельца, редакция B`n"
+  [System.IO.File]::WriteAllText($claudeMd, $userB, $Utf8)
+  $r = Run-Sync (@('-Mode', 'Install') + $common)
+  $r = Run-Sync (@('-Mode', 'Uninstall') + $common)
+  Check ([System.IO.File]::ReadAllText($claudeMd) -eq $userB) 'второй цикл установки и отката возвращает текст B, а не A'
+
+  # 13. Файл прежнего формата (целиком управляемый) переводится в блок
+  $r = Run-Sync (@('-Mode', 'Install') + $common)
+  $legacy = "<!-- dinosaur:managed — прежний формат -->`n# старая копия`n"
+  [System.IO.File]::WriteAllText($claudeMd, $legacy, $Utf8)
+  $mj = [System.IO.File]::ReadAllText((Join-Path $Root 'meta.json')) | ConvertFrom-Json
+  $mj.targets.claude.rendered_sha = ShaBytes $Utf8.GetBytes($legacy)
+  [System.IO.File]::WriteAllText((Join-Path $Root 'meta.json'), ($mj | ConvertTo-Json -Depth 10), $Utf8)
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  Check ($r.out -match 'claude=updated' -and [System.IO.File]::ReadAllText($claudeMd).StartsWith('<!-- dinosaur:begin') -and -not [System.IO.File]::ReadAllText($claudeMd).Contains('старая копия')) 'файл прежнего формата заменён блоком'
+
+  # 14. Прерванная запись при смене редакции не превращается в «ручную правку»
+  $metaPath = Join-Path $Root 'meta.json'
+  $saved = [System.IO.File]::ReadAllBytes($metaPath)
+  Set-Main $c2
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  [System.IO.File]::WriteAllBytes($metaPath, $saved)
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  Check ($r.out -match 'claude=current' -and $r.out -notmatch 'claude=local_edit') "после сбоя до сохранения meta.json файл признан своим ($($r.out.Trim()))"
+  Set-Main $c1
+  $r = Run-Sync (@('-Mode', 'Sync') + $common)
+  Check ($r.out -match 'claude=updated' -and -not [System.IO.File]::ReadAllText($claudeMd).Contains('тестовая редакция')) 'после сбоя следующая редакция доходит до файла'
+
+  # 15. Новый коммит с тем же ядром
+  $c4 = '4' * 40
+  New-Edition $c4 $core1 '2.0'
+  $mj = [System.IO.File]::ReadAllText($metaPath) | ConvertFrom-Json
+  $mj.targets.claude.written_ticks = 0
+  [System.IO.File]::WriteAllText($metaPath, ($mj | ConvertTo-Json -Depth 10), $Utf8)
+  Set-Main $c4
+  $r = Run-Sync (@('-Mode', 'Hook') + $common)
+  Check ($r.out -match 'текст ядра тот же' -and $r.out -match '🦕 Динозавр') 'смена коммита без смены ядра не требует перечитывать'
+
+  # 16. Без сети и без файла: хук просит прочитать восстановленный файл
+  Remove-Item -LiteralPath $claudeMd -Force
+  $r = Run-Sync (@('-Mode', 'Hook', '-Offline') + $common)
+  Check ((Test-Path $claudeMd) -and $r.out -match 'прочитай файл полностью' -and $r.out -notmatch 'В сессии ранее проверенная копия') 'без сети восстановленный файл нужно прочитать до отметки'
+  $r = Run-Sync (@('-Mode', 'Uninstall') + $common)
 } finally {
   if ($TestBase -match '^HKCU:\\Software\\DinosaurTest-[0-9a-f]{32}$' -and (Test-Path -LiteralPath $TestBase)) { Remove-Item -LiteralPath $TestBase -Recurse -Force }
   if ((Split-Path $T -Leaf) -match '^dino-test-[a-f0-9]{8}$' -and [IO.Path]::GetFullPath($T).StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()))) {
