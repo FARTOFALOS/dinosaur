@@ -1,13 +1,13 @@
 {
   "name": "dinosaur",
-  "version": "2.0",
-  "core_title": "Пространство сотворчества (AGENTS.md v2, русская редакция, принята владельцем)",
+  "version": "2.1",
+  "core_title": "Пространство сотворчества (AGENTS.md v2.1, русская редакция, принята владельцем)",
   "core_file": "AGENTS.md",
-  "core_sha256": "d60aea3c582f612eef9d360445be6b5e044cad69b0764d97c2cd794f92dddc8a",
-  "core_bytes": 24830,
-  "core_git_blob": "78c6d0f3ebb4fb9c4bac8a1b4c3d36a44b23fe96",
+  "core_sha256": "33519fb70ecd5caa87760a453b851d48d8613e80a13e2ea77ca2bca8b3a6ce74",
+  "core_bytes": 24902,
+  "core_git_blob": "23f3aef22a565811f2cd8ecf5dec4888f5b6893e",
   "connect_file": "CONNECT.md",
-  "connect_sha256": "26ba1f8e0c7e2b13b9f25137417ccea89761a5c54dff0431cd9a9e6ced1fdced",
-  "connect_git_blob": "265effbc6f84290d1140a10eb178c979c153b544",
+  "connect_sha256": "dcf17c079308a3d31fb53be0b1a0a24562fe24cc12216b3d3e82f1d73d976e7c",
+  "connect_git_blob": "e668b3b25422e7819b54e9572f15db836a435e79",
   "commit": "не хранится в этом файле: коммит берётся из GitHub (ветка main) в момент сверки, файлы скачиваются по этому коммиту"
 }
