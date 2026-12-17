@@ -4,7 +4,7 @@
 
 **Сначала поймать то, что происходит само. Затем проверить, как это можно улучшить.** Для этого раунда ничего не устанавливай заранее. Не редактируй память перед испытанием. Даже если координатор уже всё настроил, сначала проверь результат в следующей сессии.
 
-**Где что читать.** [Принятые договорённости](https://github.com/FARTOFALOS/dinosaur/blob/main/AGENTS.md) и [порядок сверки](https://github.com/FARTOFALOS/dinosaur/blob/main/CONNECT.md) — из `main` по одному коммиту. Этот файл и [предложения для каналов](ROUTES.md) — в `dev`. Это проверяемая гипотеза, а не уже установленное поведение. Для открытия на телефоне — https://github.com/FARTOFALOS/dinosaur/blob/dev/ROUND2.md
+**Где что читать.** [Принятые договорённости](https://github.com/FARTOFALOS/dinosaur/blob/main/AGENTS.md) и [порядок сверки](https://github.com/FARTOFALOS/dinosaur/blob/main/CONNECT.md) — из `main` по одному коммиту. Этот файл и [предложения для каналов](ROUTES.md) — в `dev`. Это проверяемая гипотеза, а не уже установленное поведение. Для открытия на телефоне — https://github.com/FARTOFALOS/dinosaur/blob/dev/rounds/02/README.md
 
 ## Для владельца
 
