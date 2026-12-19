@@ -5,6 +5,7 @@
 | Репозиторий | Доступ | О чём | Локальная папка |
 |---|---|---|---|
 | [dr-idr](https://github.com/FARTOFALOS/dr-idr) | публичный | DR/IDR Lab: 20 лет истории NQ/ES/YM, рабочий экран 23.5 с кластерами по живой сессии TradingView, голос, исследования метода DR/IDR | `%USERPROFILE%\Claude\dr-idr` (рабочие копии ещё в `.worktrees\`, `.claude\worktrees\` и `%USERPROFILE%\.codex\worktrees\*\dr-idr`) |
+| [volatility-indicator](https://github.com/FARTOFALOS/volatility-indicator) | приватный | Индикатор начала волатильности на NQ M1. Спецификация, архив эксперимента и дальнейшая самостоятельная разработка | клонировать по необходимости |
 | [tv-palette](https://github.com/FARTOFALOS/tv-palette) | приватный | Тёмная палитра TradingView Desktop, версии Pine-скриптов, приёмник моста DR Lab 23.5 | `%USERPROFILE%\Claude\tv-palette` |
 | [TRADING](https://github.com/FARTOFALOS/TRADING) | приватный | Скрипт `90.pine` (ICT 90-минутные циклы, SMT, узлы) и история его версий из TradingView; скрипт «Кластеры DR» | рабочая: `%USERPROFILE%\Claude\Projects\90`; старые копии от июня 2026: `%USERPROFILE%\Claude\TRADING`, `%USERPROFILE%\Documents\GitHub\TRADING`. ⚠ В настройке remote этой папки сохранён токен: адрес remote никуда не копировать и не выводить. |
 | [RIZ](https://github.com/FARTOFALOS/RIZ) | приватный | Pine v6 индикатор RIZ MTF (Raid Imbalance Zones) для скальпинга NQ на минутных ТФ | не найдена на ноутбуке |
