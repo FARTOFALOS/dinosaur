@@ -12,6 +12,7 @@
 |---|---|---|---|---|---|
 | dr-idr | публичный | `AGENTS.md` (`CLAUDE.md` → `@AGENTS.md`) | `docs/DECISIONS.md` и `meaning/07-cepochka-reshenij.md` | `main` | Живая рабочая копия 23.5 на ПК стоит на `dev`: не сбрасывать и не переключать; сборка — в отдельном worktree. |
 | volatility-indicator | приватный | `AGENTS.md` (`CLAUDE.md` → `@AGENTS.md`) | `docs/DECISIONS.md` | `dev` (ветка по умолчанию) | Начало волатильности, всплески и устойчивое расширение на NQ M1. Самостоятельный исследовательский проект. |
+| voice | приватный | `AGENTS.md` (`CLAUDE.md` → `@AGENTS.md`) | `docs/DECISIONS.md`; выводы о данных — `findings/` | `dev` (ветка по умолчанию) | Голосовой журнал трейдера («войс», «дневник»): что владелец говорит во время торговли и что происходит в эту секунду. Слова и сделки владельца никуда не выносить. Живая копия `D:\voice` на ПК стоит на `dev`. |
 | TRADING | приватный | `CLAUDE.md`: контекст `90.pine` и решения, которые нельзя ломать (`AGENTS.md` — указатель) | `CHANGELOG.md` (версии); решения — разделы 4 и 10 `CLAUDE.md` | `main` | Применённая версия — в TradingView; мелкая правка могла не попасть в Git. Старый порядок «push в main, в том числе с токеном и `-f`» отменён, где бы он ещё ни встречался. |
 | RIZ | приватный | `AGENTS.md` (`CLAUDE.md` → `@AGENTS.md`) | `docs/DECISIONS.md` | `main` | Применённая версия — в TradingView. |
 | modul | публичный | `AGENTS.md` (`CLAUDE.md` → `@AGENTS.md`) | `docs/DECISIONS.md` | `main` | Агенту — только Sim101. |
